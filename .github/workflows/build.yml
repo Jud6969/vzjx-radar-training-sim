@@ -67,35 +67,6 @@ jobs:
           echo "::error::Changed or unpublished resource files:"; head -50 missing.txt; exit 1
         fi
 
-    # The installer carries its own source code, as the GPL requires: this
-    # repo at this tag and the submodules. The data files that git lfs tracks
-    # are left as pointers; they are unmodified and in vice's public repo.
-    # This is done here because Windows can't unpack the symlinks in them.
-    - name: Pack the source code
-      run: |
-        git submodule update --init --depth 1
-        export GIT_LFS_SKIP_SMUDGE=1
-        src="$RUNNER_TEMP/src/vZJXRadarTrainingSim-source"
-        mkdir -p "$src"
-        git -c filter.lfs.smudge= -c filter.lfs.process= -c filter.lfs.required=false archive HEAD | tar -x -C "$src"
-        for m in whisper.cpp sherpa-onnx; do
-          git -C $m archive HEAD | tar -x -C "$src/$m"
-        done
-        test -f "$src/LICENSE.txt"
-        test -f "$src/hosting/host.go"
-        test -f "$src/whisper.cpp/LICENSE"
-        test -f "$src/sherpa-onnx/LICENSE"
-        (cd "$RUNNER_TEMP/src" && zip -qry vZJXRadarTrainingSim-source.zip vZJXRadarTrainingSim-source)
-        mv "$RUNNER_TEMP/src/vZJXRadarTrainingSim-source.zip" .
-        ls -l vZJXRadarTrainingSim-source.zip
-
-    - uses: actions/upload-artifact@v7
-      with:
-        name: source
-        path: vZJXRadarTrainingSim-source.zip
-        retention-days: 1
-        compression-level: 0
-
     - uses: actions/upload-artifact@v7
       with:
         name: manifest-json
@@ -180,10 +151,6 @@ jobs:
         .\build.bat --icons --release
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-    - uses: actions/download-artifact@v8
-      with:
-        name: source
-
     - name: Create installer
       shell: bash
       run: |
@@ -199,4 +166,4 @@ jobs:
         GH_TOKEN: ${{ github.token }}
       run: |
         gh release create "$GITHUB_REF_NAME" vZJXRadarTrainingSim-*.msi --title "vZJX Radar Training Sim (vice) $GITHUB_REF_NAME" \
-          --notes "Experimental, unofficial, modified version of vice by Matt Pharr and the vice contributors (https://github.com/mmp/vice). Licensed under GPL-3.0, no warranty; see NOTICE.txt and LICENSE.txt. The source code is an option in the installer. Everyone in a session needs this same version."
+          --notes "Experimental, unofficial, modified version of vice by Matt Pharr and the vice contributors (https://github.com/mmp/vice). Licensed under GPL-3.0, no warranty; see NOTICE.txt and LICENSE.txt. The source code of this version is at https://github.com/$GITHUB_REPOSITORY/tree/$GITHUB_REF_NAME . Everyone in a session needs this same version."

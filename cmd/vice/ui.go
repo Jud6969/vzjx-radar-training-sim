@@ -417,11 +417,11 @@ func showAboutDialog() {
 	if imgui.IsItemHovered() && imgui.IsMouseClickedBool(imgui.MouseButton(0)) {
 		browser.OpenURL("https://www.gnu.org/licenses/gpl-3.0.html")
 	}
-	center("Source code: " + gui.Icons.Github)
+	center("vZJX Radar Training Sim source code: " + gui.Icons.Github)
 	if imgui.IsItemHovered() && imgui.IsMouseClickedBool(imgui.MouseButton(0)) {
 		browser.OpenURL("https://github.com/Jud6969/vzjx-radar-training-sim")
 	}
-	center("Original vice: " + gui.Icons.Github)
+	center("Original vice source code: " + gui.Icons.Github)
 	if imgui.IsItemHovered() && imgui.IsMouseClickedBool(imgui.MouseButton(0)) {
 		browser.OpenURL("https://github.com/mmp/vice")
 	}

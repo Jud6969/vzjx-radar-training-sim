@@ -163,18 +163,6 @@ const xmlTemplate = `<?xml version='1.0' encoding='utf-8'?>
           <Component Id="ViceExe" Guid='50a1027e-0c61-59cc-851e-9796b28291b9'>
             <File Id="Vice.exe" KeyPath="yes" Name="vZJXRadarSim.exe" Source="Vice.exe"></File>
           </Component>
-          <Component Id="BackshopExe" Guid='80aa0901-c656-5210-99cd-2a44a3855890'>
-            <File KeyPath="yes" Name="backshop.exe" Source="backshop.exe"></File>
-          </Component>
-          <Component Id="Crc2viceExe" Guid='25e1c56e-034a-5db7-af12-89b0166f5f4d'>
-            <File KeyPath="yes" Name="crc2vice.exe" Source="crc2vice.exe"></File>
-          </Component>
-          <Component Id="Dat2viceExe" Guid='8712fffc-6e03-5cc6-9b00-c5184ca390d7'>
-            <File KeyPath="yes" Name="dat2vice.exe" Source="dat2vice.exe"></File>
-          </Component>
-          <Component Id="ViceserverExe" Guid='596b0d53-a071-5614-bcd6-7e6f59793385'>
-            <File KeyPath="yes" Name="viceserver.exe" Source="viceserver.exe"></File>
-          </Component>
           <Component Id="SDLDLL" Guid='4ff1209f-3619-5081-8b6c-7f82bc7985f8'>
             <File KeyPath="yes" Source="windows/SDL2.dll"></File>
           </Component>
@@ -200,9 +188,6 @@ const xmlTemplate = `<?xml version='1.0' encoding='utf-8'?>
             <File KeyPath="yes" Source="NOTICE.txt"></File>
             <File Source="LICENSE.txt"></File>
             <File Source="CREDITS.txt"></File>
-          </Component>
-          <Component Id="SourceCode" Guid='8e1b6f0d-25c7-4a94-b3de-60f2a9d4c713'>
-            <File KeyPath="yes" Source="vZJXRadarTrainingSim-source.zip"></File>
           </Component>
           <Directory Id="MyFontsFolder" Name="fonts">
             <Component Id="FontsId" Guid="fa11aac6-7b03-5a20-8e7d-8584f0091759">
@@ -252,14 +237,10 @@ const xmlTemplate = `<?xml version='1.0' encoding='utf-8'?>
       <DialogRef Id="FilesInUse" />
       <DialogRef Id="FatalError" />
       <DialogRef Id="UserExit" />
-      <DialogRef Id="CustomizeDlg" />
 
-      <!-- Welcome, then the feature tree so that backshop can be selected,
-           then straight to installing: no license or directory pages. -->
+      <!-- Welcome, then straight to installing: there is nothing to choose. -->
       <Publish Dialog="ExitDialog" Control="Finish" Event="EndDialog" Value="Return" Order="999">1</Publish>
-      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="CustomizeDlg" Order="2">1</Publish>
-      <Publish Dialog="CustomizeDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="1">1</Publish>
-      <Publish Dialog="CustomizeDlg" Control="Next" Event="EndDialog" Value="Return" Order="2">1</Publish>
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="EndDialog" Value="Return" Order="2">1</Publish>
 
     </UI>
     <UIRef Id="WixUI_Common" />
@@ -276,23 +257,11 @@ const xmlTemplate = `<?xml version='1.0' encoding='utf-8'?>
         <RemoveFolder Id="ApplicationProgramsFolder" On="uninstall"/>
         <RegistryValue Root="HKCU" Key="Software\vZJX Radar Training Sim" Name="installed" Type="integer" Value="1" KeyPath="yes"/>
       </Component>
-      <Component Id="BackshopShortcut" Guid='06c7269a-36af-53d5-b14d-f9363f1f148c'>
-        <Shortcut Id="BackshopStartMenuShortcut"
-                  Name="vZJX Backshop"
-                  Description="vice facility engineering tool"
-                  Target="[#backshop.exe]"
-                  WorkingDirectory="INSTALLFOLDER"/>
-        <RemoveFolder Id="BackshopProgramsFolder" Directory="ApplicationProgramsFolder" On="uninstall"/>
-        <RegistryValue Root="HKCU" Key="Software\vZJX Radar Training Sim" Name="backshop" Type="integer" Value="1" KeyPath="yes"/>
-      </Component>
     </DirectoryRef>
 
-    <Feature Id="MyFeature" Title="Vice" Description="The vice ATC simulator and its map conversion tools."
+    <Feature Id="MyFeature" Title="vZJX Radar Training Sim" Description="The simulator."
              Level="1" Absent="disallow" AllowAdvertise="no">
       <ComponentRef Id="ViceExe" />
-      <ComponentRef Id="Crc2viceExe" />
-      <ComponentRef Id="Dat2viceExe" />
-      <ComponentRef Id="ViceserverExe" />
       <ComponentRef Id="SDLDLL" />
       <ComponentRef Id="gccseh" />
       <ComponentRef Id="libstdcpp" />
@@ -304,23 +273,6 @@ const xmlTemplate = `<?xml version='1.0' encoding='utf-8'?>
       <ComponentRef Id="LegalNotices" />
       <ComponentRef Id="ApplicationShortcut" />
       <ComponentRef Id="ApplicationShortcutDesktop" />
-    </Feature>
-
-    <!-- Level 2 keeps backshop unselected by default; it is for people
-         developing scenarios rather than for people flying them. -->
-    <Feature Id="Backshop" Title="Facility engineering tool"
-             Description="backshop, for developing scenarios, facility configurations, and video maps."
-             Level="2" AllowAdvertise="no">
-      <ComponentRef Id="BackshopExe" />
-      <ComponentRef Id="BackshopShortcut" />
-    </Feature>
-
-    <!-- The GPL requires that whoever gets the installer gets the source too.
-         It is always in the installer; installing it is optional. -->
-    <Feature Id="Source" Title="Source code"
-             Description="The source code of this version, as a zip file in the installation folder."
-             Level="2" AllowAdvertise="no">
-      <ComponentRef Id="SourceCode" />
     </Feature>
   </Product>
 </Wix>

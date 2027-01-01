@@ -8,7 +8,7 @@ A radar training simulator for the Virtual Jacksonville ARTCC (vZJX) on VATSIM, 
 
 All of it, including the changes, is under vice's license, the GNU General Public License v3.0 (`LICENSE.txt`), with no warranty. `NOTICE.txt` states the changes and `CREDITS.txt` holds vice's credits.
 
-The installer carries its own source code, which the GPL requires. It is off by default: tick "Source code" while installing to get it as a zip file. Anyone who has the installer may share and change both.
+The source code of each release is in this repo, under the tag of the same name. The About window in the program links here. Anyone may share and change the program and its source code.
 
 ## What is different
 

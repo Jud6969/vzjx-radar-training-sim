@@ -24,6 +24,6 @@ vice. You may use, study, share and change it under those terms. It comes with
 NO WARRANTY, to the extent the law permits. CREDITS.txt lists the other
 software and data that vice builds on.
 
-Source code: the installer contains the source code of this version. To get it,
-run the installer, tick "Source code", and look for vZJXRadarTrainingSim-source.zip in
-the installation folder.
+Source code: https://github.com/Jud6969/vzjx-radar-training-sim
+Each version is under the tag of the same name. "About" in the program links
+to it as well.
