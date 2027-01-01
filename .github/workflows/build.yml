@@ -1,4 +1,4 @@
-# Builds the Windows installer and puts it on the private releases page.
+# Builds the Windows installer and puts it on the releases page.
 # Push a tag such as v0.15.6-test1 to start it. Adapted from vice's ci.yml.
 name: build
 
@@ -193,7 +193,7 @@ jobs:
         light.exe -ext WixUIExtension installer.wixobj
         mv installer.msi "ViceTesting-$GITHUB_REF_NAME-installer.msi"
 
-    - name: Publish to the private releases page
+    - name: Publish to the releases page
       shell: bash
       env:
         GH_TOKEN: ${{ github.token }}

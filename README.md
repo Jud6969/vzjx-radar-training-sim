@@ -26,7 +26,7 @@ The Discord application, server and role are set in `hosting/discord.go`, and th
 
 ## Building
 
-Push a tag such as `v0.15.6-test1`. GitHub builds the Windows installer and puts it on the private Releases page. Changed files under `resources/` can't be shipped this way, because installed copies download them from vice's storage; the build stops if there are any.
+Push a tag such as `v0.15.6-test1`. GitHub builds the Windows installer and puts it on the Releases page. Changed files under `resources/` can't be shipped this way, because installed copies download them from vice's storage; the build stops if there are any.
 
 `go test ./hosting` tests hosting through a relay of its own, and `VICE_LIVE_RELAY=1 go test -v -run TestLive ./hosting` checks the real one.
 
