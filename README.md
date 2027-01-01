@@ -4,6 +4,7 @@
 
 All of it, including the changes, is under vice's license, the GNU General Public License v3.0 (`LICENSE.txt`), with no warranty. `NOTICE.txt` states the changes and `CREDITS.txt` holds vice's credits.
 
+The installer carries its own source code, which the GPL requires. It is off by default: tick "Source code" while installing to get it as a zip file. Anyone who has the installer may share and change both.
 
 ## What is different
 
@@ -22,7 +23,7 @@ The relay is OpenSSH with a `vicetunnel` account that may only listen on TCP por
 
 ## Building
 
-Push a tag such as `v0.15.6-test1`. GitHub builds the Windows installer and puts it on the [Releases](https://github.com/Jud6969/vice-testing/releases) page. Changed files under `resources/` can't be shipped this way, because installed copies download them from vice's storage; the build stops if there are any.
+Push a tag such as `v0.15.6-test1`. GitHub builds the Windows installer and puts it on the private Releases page. Changed files under `resources/` can't be shipped this way, because installed copies download them from vice's storage; the build stops if there are any.
 
 `VICE_LIVE_HOSTING=1 go test -v -run TestLive ./hosting` tests hosting through the real relay.
 

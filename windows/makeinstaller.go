@@ -201,6 +201,9 @@ const xmlTemplate = `<?xml version='1.0' encoding='utf-8'?>
             <File Source="LICENSE.txt"></File>
             <File Source="CREDITS.txt"></File>
           </Component>
+          <Component Id="SourceCode" Guid='8e1b6f0d-25c7-4a94-b3de-60f2a9d4c713'>
+            <File KeyPath="yes" Source="ViceTesting-source.zip"></File>
+          </Component>
           <Directory Id="MyFontsFolder" Name="fonts">
             <Component Id="FontsId" Guid="fa11aac6-7b03-5a20-8e7d-8584f0091759">
 {{range .FontFiles}}                <File Id="{{.Id}}" Source="{{.Source}}" {{if .KeyPath}}KeyPath="yes" {{end}}/>
@@ -310,6 +313,14 @@ const xmlTemplate = `<?xml version='1.0' encoding='utf-8'?>
              Level="2" AllowAdvertise="no">
       <ComponentRef Id="BackshopExe" />
       <ComponentRef Id="BackshopShortcut" />
+    </Feature>
+
+    <!-- The GPL requires that whoever gets the installer gets the source too.
+         It is always in the installer; installing it is optional. -->
+    <Feature Id="Source" Title="Source code"
+             Description="The source code of this version, as a zip file in the installation folder."
+             Level="2" AllowAdvertise="no">
+      <ComponentRef Id="SourceCode" />
     </Feature>
   </Product>
 </Wix>
