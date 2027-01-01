@@ -20,8 +20,7 @@ type SharedServer struct {
 	lg  *log.Logger
 }
 
-// MakeSharedServer returns a server for sims made from the given scenarios. It
-// accepts controllers from the listeners given to Serve.
+// MakeSharedServer returns a server for sims made from the given scenarios.
 func MakeSharedServer(tables *scenario.Tables, lg *log.Logger) (*SharedServer, error) {
 	config := LaunchConfig{ServerAddress: ViceWeatherAddress, NoHTTPServer: true}
 	sm := NewSimManager(config, tables, lg)
@@ -32,7 +31,7 @@ func MakeSharedServer(tables *scenario.Tables, lg *log.Logger) (*SharedServer, e
 	return &SharedServer{sm: sm, rpc: r, lg: lg}, nil
 }
 
-// Serve serves the controllers that connect to l until l fails or is closed.
+// Serve serves the host, who connects to l, until l fails or is closed.
 func (s *SharedServer) Serve(l net.Listener) error {
 	for {
 		conn, err := l.Accept()
@@ -41,6 +40,33 @@ func (s *SharedServer) Serve(l net.Listener) error {
 		}
 		serveConn(s.rpc, conn, false, s.lg)
 	}
+}
+
+// ServeJoiner serves the connection of a controller other than the host, who can
+// join sims but not create them, on its own goroutine.
+func (s *SharedServer) ServeJoiner(conn net.Conn) {
+	serveConn(joinerRPC{s.rpc}, conn, false, s.lg)
+}
+
+type joinerRPC struct {
+	*rpc.Server
+}
+
+func (j joinerRPC) ServeCodec(codec rpc.ServerCodec) {
+	j.Server.ServeCodec(joinerCodec{codec})
+}
+
+// joinerCodec makes calls to methods that only the host may use fail.
+type joinerCodec struct {
+	rpc.ServerCodec
+}
+
+func (c joinerCodec) ReadRequestHeader(r *rpc.Request) error {
+	err := c.ServerCodec.ReadRequestHeader(r)
+	if err == nil && (r.ServiceMethod == NewSimRPC || r.ServiceMethod == BroadcastRPC) {
+		r.ServiceMethod = "SimManager.OnlyForTheHost"
+	}
+	return err
 }
 
 // Controllers returns how many controllers are signed on.

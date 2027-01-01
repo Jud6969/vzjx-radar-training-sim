@@ -317,8 +317,8 @@ type newSimType int32
 func (n newSimType) String() string {
 	return []string{
 		"Create a local sim",
-		"Create a sim on the shared vice server",
-		"Join a sim on the shared vice server"}[n]
+		"Create a sim that others can join",
+		"Join someone else's sim"}[n]
 }
 
 const (
@@ -326,6 +326,12 @@ const (
 	NewSimCreateRemote
 	NewSimJoinRemote
 )
+
+// NeedsHosting reports whether this vice has to start hosting before the sim
+// can be created. Each shared sim gets a new session.
+func (c *NewSimConfiguration) NeedsHosting() bool {
+	return c.newSimType == NewSimCreateRemote
+}
 
 func (c *NewSimConfiguration) UIButtonText() string {
 	return util.Select(c.newSimType == NewSimJoinRemote, "Join", "Next")
@@ -664,10 +670,9 @@ func (c *NewSimConfiguration) Start(config *Config) error {
 			c.joinRequest.SelectedTCPs = tcps
 		}
 		c.joinRequest.Initials = config.ControllerInitials
-		// The server may have gone, or come back, since it was selected.
-		srv := c.mgr.RemoteServer
+		srv := c.mgr.SimServer(c.joinRequest.SimName)
 		if srv == nil {
-			return errors.New("The shared server has closed")
+			return errors.New("That sim has closed")
 		}
 		if err := c.mgr.ConnectToSim(c.joinRequest, config.ControllerInitials, srv, c.lg); err != nil {
 			c.lg.Errorf("ConnectToSim failed: %v", err)
@@ -680,11 +685,8 @@ func (c *NewSimConfiguration) Start(config *Config) error {
 		c.NewSimRequest.PilotDelays = config.pilotDelays()
 		srv := c.mgr.LocalServer
 		if c.newSimType == NewSimCreateRemote {
-			// This starts hosting if nobody is yet.
-			var err error
-			if srv, err = c.mgr.SharedServer(c.lg); err != nil {
-				c.lg.Errorf("SharedServer failed: %v", err)
-				return err
+			if srv = c.mgr.HostedServer(); srv == nil {
+				return errors.New("Hosting has stopped")
 			}
 		}
 		if err := c.mgr.CreateNewSim(c.NewSimRequest, config.ControllerInitials, srv, c.lg); err != nil {

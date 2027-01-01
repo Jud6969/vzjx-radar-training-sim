@@ -53,7 +53,7 @@ var (
 	logLevel          = flag.String("loglevel", "info", "logging `level`: debug, info, warn, error")
 	logDir            = flag.String("logdir", "", "log file `directory`")
 	runServer         = flag.Bool("runserver", false, "removed; use the separate viceserver binary instead")
-	serverAddress     = flag.String("server", net.JoinHostPort(server.ViceServerAddress, strconv.Itoa(server.ViceServerPort)), "IP `address` of vice multi-controller server")
+	serverAddress     = flag.String("server", net.JoinHostPort(server.ViceServerAddress, strconv.Itoa(server.ViceServerPort)), "`address` of the relay server for multi-controller sims")
 	overlayDir        = flag.String("overlay", "", "`directory` of resource files that replace or add to the built-in ones")
 	broadcastMessage  = flag.String("broadcast", "", "`message` to broadcast to all active clients on the server")
 	broadcastPassword = flag.String("password", "", "`password` to authenticate with server for broadcast message")
@@ -441,32 +441,12 @@ func selectRandomScenario(catalogs map[string]map[string]*scenario.Catalog) (ser
 	return req, nil
 }
 
-// setupFuzzTesting connects to a server, picks a random scenario, and
+// setupFuzzTesting picks a random scenario, and
 // creates a fuzz controller for STARS command testing.
 func setupFuzzTesting(mgr *client.ConnectionManager, config *Config,
 	plat platform.Platform, lg *log.Logger) (*stars.FuzzController, error) {
 
-	var srv *client.Server
-	defaultAddr := net.JoinHostPort(server.ViceServerAddress, strconv.Itoa(server.ViceServerPort))
-	useRemote := *serverAddress != defaultAddr && *serverAddress != ""
-
-	if useRemote {
-		fmt.Printf("Waiting for remote server at %s...\n", *serverAddress)
-		timeout := time.After(30 * time.Second)
-		for mgr.RemoteServer == nil {
-			mgr.Update(plat, lg)
-			select {
-			case <-timeout:
-				return nil, fmt.Errorf("timeout waiting for remote server connection")
-			case <-time.After(100 * time.Millisecond):
-			}
-		}
-		srv = mgr.RemoteServer
-		fmt.Printf("Connected to remote server\n")
-	} else {
-		srv = mgr.LocalServer
-	}
-
+	srv := mgr.LocalServer
 	req, err := selectRandomScenario(mgr.ScenarioCatalogs(srv, lg))
 	if err != nil {
 		return nil, err

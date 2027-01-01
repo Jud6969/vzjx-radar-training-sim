@@ -8,24 +8,27 @@ The installer carries its own source code, which the GPL requires. It is off by 
 
 ## What is different
 
-- **Multi-controller sims run on the host's PC.** Nothing runs until the host picks "Create a sim on the shared vice server" in vice's New Simulation window. That starts the server inside vice and opens an outgoing tunnel to a relay server, so the host needs no open port. Others see the sim in the same window and join as usual.
-- **Hosting stops** when the host quits vice, or 30 seconds after the last controller has left. The relay then stops listening.
-- **Only a PC with the host key can host** (`%APPDATA%\ViceTesting\host-key`). The key isn't in this repo or the installer. Never commit or share it. Without it, vice can only join.
+- **Multi-controller sims run on the host's PC.** Nothing runs until the host picks "Create a sim that others can join" in vice's New Simulation window. That starts the server inside vice and connects it to a relay server, so the host needs no open port. Others see the sim in the same window and join as usual.
+- **Hosting needs a Discord role.** The host logs in to Discord in their browser, and the relay checks with Discord that they have the host role each time they start a session. vice keeps the login in `%APPDATA%\ViceTesting\discord-login.json`. Joining needs no login.
+- **Only one shared session runs at a time.** While someone hosts, nobody else can, and only the host can create its sim.
+- **Hosting stops** when the host quits vice, or 30 seconds after the last controller has left.
 - **It installs next to a normal vice**, as "Vice Testing", with its own settings folder (`%APPDATA%\ViceTesting`).
 - Weather still comes from the official vice server, and the resource files from vice's own storage. Everything else that vice sends to a server goes to the host.
 - It doesn't offer updates to official vice releases.
 
-The code for this is in `hosting/`, `server/shared.go` and `client/connectmgr.go`.
+The code for this is in `hosting/`, `server/shared.go` and `client/remotes.go`.
 
 ## Relay server
 
-The relay is OpenSSH with a `vicetunnel` account that may only listen on TCP port 47400 (`/etc/ssh/sshd_config.d/20-vicetunnel.conf`). Its firewall must let that port in.
+`cmd/vicerelay` runs on the relay server as the service `vicerelay`, and only needs TCP port 47400 open. `cmd/vicerelay/deploy.sh root@server` builds and installs it. Its log (`journalctl -u vicerelay`) shows who hosted and who was refused.
+
+The Discord application, server and role are set in `hosting/discord.go`, and the relay's public key in `hosting/client.go`. The relay needs deploying again after a change to the first, and a new installer after a change to either. The relay's private key stays on the relay server, in `/var/lib/vicerelay`.
 
 ## Building
 
 Push a tag such as `v0.15.6-test1`. GitHub builds the Windows installer and puts it on the private Releases page. Changed files under `resources/` can't be shipped this way, because installed copies download them from vice's storage; the build stops if there are any.
 
-`VICE_LIVE_HOSTING=1 go test -v -run TestLive ./hosting` tests hosting through the real relay.
+`go test ./hosting` tests hosting through a relay of its own, and `VICE_LIVE_RELAY=1 go test -v -run TestLive ./hosting` checks the real one.
 
 ## Updating from vice
 

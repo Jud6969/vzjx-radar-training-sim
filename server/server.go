@@ -270,7 +270,7 @@ func makeRPCServer(sm *SimManager) (*rpc.Server, error) {
 }
 
 // serveConn serves a connection that was just accepted on its own goroutine.
-func serveConn(server *rpc.Server, conn net.Conn, isLocal bool, lg *log.Logger) {
+func serveConn(server interface{ ServeCodec(rpc.ServerCodec) }, conn net.Conn, isLocal bool, lg *log.Logger) {
 	lg.Infof("%s: new connection", conn.RemoteAddr())
 
 	// The public server drops connections whose peer has stopped

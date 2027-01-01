@@ -196,6 +196,10 @@ func (c *ConfigurationModalClient) Buttons() []gui.DialogButton {
 		Text:     "Create",
 		Disabled: c.simConfig.ConfigurationDisabled(c.config),
 		Action: func() bool {
+			if c.simConfig.NeedsHosting() {
+				uiShowModalDialog(gui.NewModalDialog(&HostingModalClient{configuration: c}, c.platform), false)
+				return true
+			}
 			c.simConfig.displayError = c.simConfig.Start(c.config)
 			return c.simConfig.displayError == nil
 		},
@@ -203,6 +207,58 @@ func (c *ConfigurationModalClient) Buttons() []gui.DialogButton {
 	b = append(b, create)
 
 	return b
+}
+
+// HostingModalClient waits for hosting to start, for which the user may have to
+// log in to Discord, and then creates the sim.
+type HostingModalClient struct {
+	configuration *ConfigurationModalClient
+	start         *client.HostingStart
+}
+
+func (h *HostingModalClient) Title() string { return "Starting your server" }
+
+func (h *HostingModalClient) Opening() {
+	h.start = h.configuration.mgr.StartHosting(browser.OpenURL, h.configuration.lg)
+}
+
+func (h *HostingModalClient) Buttons() []gui.DialogButton {
+	// A new one, as a closed dialog can't be shown again.
+	back := func() {
+		c := *h.configuration
+		uiShowModalDialog(gui.NewModalDialog(&c, c.platform), false)
+	}
+	return []gui.DialogButton{
+		{Text: "Cancel", Action: func() bool {
+			h.start.Cancel()
+			back()
+			return true
+		}},
+		{Text: "Create", Disabled: !h.start.Done(), Action: func() bool {
+			c := h.configuration
+			err := h.start.Finish()
+			if err == nil {
+				err = c.simConfig.Start(c.config)
+			}
+			if c.simConfig.displayError = err; err != nil {
+				back()
+			}
+			return true
+		}},
+	}
+}
+
+func (h *HostingModalClient) Draw() int {
+	if h.start.Done() {
+		return 1 // go on without waiting for a click
+	}
+	if h.start.WaitingForLogin() {
+		imgui.Text("Log in with Discord in your browser to host.")
+		imgui.Text("Hosting needs the host role in the Discord server; joining sims doesn't.")
+	} else {
+		imgui.Text("Starting...")
+	}
+	return -1
 }
 
 func (c *ConfigurationModalClient) Draw() int {

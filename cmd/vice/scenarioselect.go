@@ -133,9 +133,7 @@ func (c *NewSimConfiguration) selectClosestScenario(catalogsByFacility map[strin
 
 // DrawScenarioSelectionUI draws Screen 1: scenario selection, sim type choice, and join flow UI
 func (c *NewSimConfiguration) DrawScenarioSelectionUI(p platform.Platform, config *Config) bool {
-	if err := c.mgr.UpdateRunningSims(); err != nil {
-		c.lg.Warnf("UpdateRunningSims: %v", err)
-	}
+	c.mgr.UpdateRunningSims(c.lg)
 
 	if c.displayError != nil {
 		imgui.PushStyleColorVec4(imgui.ColText, imgui.Vec4{1, .5, .5, 1})
@@ -151,58 +149,67 @@ func (c *NewSimConfiguration) DrawScenarioSelectionUI(p platform.Platform, confi
 	}
 
 	tableScale := util.Select(runtime.GOOS == "windows", p.DPIScale(), float32(1))
-	var runningSims map[string]*server.RunningSim
-	if c.mgr.CanCreateShared() {
-		if c.mgr.RemoteServer != nil {
-			runningSims = c.mgr.RemoteServer.GetRunningSims()
+	runningSims := c.mgr.RunningSims()
+	if imgui.BeginTableV("server", 2, 0, imgui.Vec2{tableScale * 500, 0}, 0.) {
+		imgui.TableNextRow()
+		imgui.TableNextColumn()
+		imgui.Text("Sim options:")
+
+		origType := c.newSimType
+
+		doButton := func(ty newSimType, srv *client.Server) {
+			if imgui.RadioButtonIntPtr(ty.String(), (*int32)(&c.newSimType), int32(ty)) && origType != ty {
+				c.selectedServer = srv
+				c.SetScenarioByName(c.Facility, c.ScenarioName)
+				c.displayError = nil
+			}
 		}
 
-		if imgui.BeginTableV("server", 2, 0, imgui.Vec2{tableScale * 500, 0}, 0.) {
-			imgui.TableNextRow()
-			imgui.TableNextColumn()
-			imgui.Text("Sim options:")
+		imgui.TableNextColumn()
+		doButton(NewSimCreateLocal, c.mgr.LocalServer)
 
-			origType := c.newSimType
-
-			doButton := func(ty newSimType, srv *client.Server) {
-				if imgui.RadioButtonIntPtr(ty.String(), (*int32)(&c.newSimType), int32(ty)) && origType != ty {
-					c.selectedServer = srv
-					c.SetScenarioByName(c.Facility, c.ScenarioName)
-					c.displayError = nil
-				}
+		imgui.TableNextRow()
+		imgui.TableNextColumn()
+		imgui.TableNextColumn()
+		hosted := c.mgr.SomeoneElseHosts()
+		if hosted {
+			imgui.BeginDisabled()
+			if c.newSimType == NewSimCreateRemote {
+				c.newSimType = NewSimCreateLocal
 			}
-
-			imgui.TableNextColumn()
-			doButton(NewSimCreateLocal, c.mgr.LocalServer)
-
-			imgui.TableNextRow()
-			imgui.TableNextColumn()
-			imgui.TableNextColumn()
-			doButton(NewSimCreateRemote, c.mgr.RemoteServer)
-
-			imgui.TableNextRow()
-			imgui.TableNextColumn()
-			imgui.TableNextColumn()
-
-			if len(runningSims) == 0 {
-				imgui.BeginDisabled()
-				if c.newSimType == NewSimJoinRemote {
-					c.newSimType = NewSimCreateRemote
-				}
-			}
-			doButton(NewSimJoinRemote, c.mgr.RemoteServer)
-			if len(runningSims) == 0 {
-				imgui.EndDisabled()
-			}
-
-			imgui.EndTable()
 		}
-	} else {
+		doButton(NewSimCreateRemote, nil)
+		if hosted {
+			imgui.EndDisabled()
+			imgui.SameLine()
+			imgui.Text("(someone is already hosting)")
+		}
+
+		imgui.TableNextRow()
+		imgui.TableNextColumn()
+		imgui.TableNextColumn()
+
+		if len(runningSims) == 0 {
+			imgui.BeginDisabled()
+			if c.newSimType == NewSimJoinRemote {
+				c.newSimType = NewSimCreateRemote
+			}
+		}
+		doButton(NewSimJoinRemote, nil)
+		if len(runningSims) == 0 {
+			imgui.EndDisabled()
+		}
+
+		imgui.EndTable()
+	}
+	if err := c.mgr.RelayError(); err != nil {
 		imgui.PushStyleColorVec4(imgui.ColText, imgui.Vec4{1, .5, .5, 1})
-		imgui.Text("Nobody is hosting the shared vice server; only local scenarios are available.")
+		imgui.Text("Unable to get the list of other people's sims. Trying again...")
 		imgui.PopStyleColor()
-		c.newSimType = NewSimCreateLocal
-		c.selectedServer = c.mgr.LocalServer
+	} else if n := c.mgr.IncompatibleHosts(); n > 0 {
+		imgui.PushStyleColorVec4(imgui.ColText, imgui.Vec4{1, .8, .4, 1})
+		imgui.Text("Some sims aren't listed since their hosts have a different version of vice.")
+		imgui.PopStyleColor()
 	}
 	imgui.Separator()
 

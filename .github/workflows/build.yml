@@ -82,7 +82,7 @@ jobs:
           git -C $m archive HEAD | tar -x -C "$src/$m"
         done
         test -f "$src/LICENSE.txt"
-        test -f "$src/hosting/hosting.go"
+        test -f "$src/hosting/host.go"
         test -f "$src/whisper.cpp/LICENSE"
         test -f "$src/sherpa-onnx/LICENSE"
         (cd "$RUNNER_TEMP/src" && zip -qry ViceTesting-source.zip ViceTesting-source)

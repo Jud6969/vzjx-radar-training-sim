@@ -1,0 +1,28 @@
+[Unit]
+Description=Relay for vice testing
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/opt/vicerelay/vicerelay -listen :47400 -key /var/lib/vicerelay/host_key
+DynamicUser=yes
+StateDirectory=vicerelay
+StateDirectoryMode=0700
+Restart=always
+RestartSec=3
+MemoryMax=200M
+CPUWeight=50
+LimitNOFILE=4096
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+SystemCallFilter=@system-service
+
+[Install]
+WantedBy=multi-user.target

@@ -12,7 +12,8 @@ It is experimental and unofficial. The authors of vice didn't make or endorse
 it and don't support it. Jud6969 claims nothing in it as their original work.
 
 Changes: multi-controller sims run on the host's PC and are reached through a
-relay server; it installs next to vice, under its own name and with its own
+relay server, for which the host needs a role in a Discord server; it installs
+next to vice, under its own name and with its own
 settings folder; and it doesn't offer vice's official updates.
 
 License: GNU General Public License, version 3 (LICENSE.txt), the same as

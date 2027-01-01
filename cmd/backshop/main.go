@@ -11,20 +11,16 @@ package main
 import (
 	"errors"
 	"fmt"
-	"net"
 	"os"
 	"runtime"
-	"strconv"
 
 	"github.com/mmp/vice/aviation/db"
-	"github.com/mmp/vice/client"
 	"github.com/mmp/vice/gui"
 	"github.com/mmp/vice/log"
 	"github.com/mmp/vice/platform"
 	"github.com/mmp/vice/platform/glfw"
 	"github.com/mmp/vice/platform/sdl2"
 	"github.com/mmp/vice/renderer/ogl21"
-	"github.com/mmp/vice/server"
 	"github.com/mmp/vice/util"
 	"github.com/mmp/vice/wx"
 
@@ -54,7 +50,6 @@ func main() {
 	}
 
 	lg := log.NewWithStderrCapture("info", "")
-	client.ReportCrashesTo(net.JoinHostPort(server.ViceServerAddress, strconv.Itoa(server.ViceServerPort)), lg)
 	config := loadConfig(lg)
 	util.SetResourcesOverlay(config.OverlayDir)
 
