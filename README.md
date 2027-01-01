@@ -1,3 +1,5 @@
+<img width="215" height="39" alt="zjx_wide" src="https://github.com/user-attachments/assets/0cadbefe-90a0-4d18-ba00-856ce353b1c6" />
+
 # vZJX Radar Training Sim (vice)
 
 A radar training simulator for the Virtual Jacksonville ARTCC (vZJX) on VATSIM, based on vice.
