@@ -1,5 +1,5 @@
-vice testing
-============
+vZJX Radar Training Sim (vice)
+==============================
 
 This is a modified version of vice, an ATC simulator.
 
@@ -16,11 +16,14 @@ relay server, for which the host needs a role in a Discord server; it installs
 next to vice, under its own name and with its own
 settings folder; and it doesn't offer vice's official updates.
 
+The logo in its icon is that of the Virtual Jacksonville ARTCC (vZJX) and isn't
+part of vice.
+
 License: GNU General Public License, version 3 (LICENSE.txt), the same as
 vice. You may use, study, share and change it under those terms. It comes with
 NO WARRANTY, to the extent the law permits. CREDITS.txt lists the other
 software and data that vice builds on.
 
 Source code: the installer contains the source code of this version. To get it,
-run the installer, tick "Source code", and look for ViceTesting-source.zip in
+run the installer, tick "Source code", and look for vZJXRadarTrainingSim-source.zip in
 the installation folder.

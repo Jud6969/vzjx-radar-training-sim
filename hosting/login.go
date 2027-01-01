@@ -129,9 +129,9 @@ func login(ctx context.Context, openBrowser func(url string) error) (string, err
 			res := result{code: q.Get("code")}
 			if res.code == "" {
 				res.err = errors.New("The Discord login was canceled")
-				io.WriteString(w, "<title>vice testing</title><p>The login was canceled. You can close this page.")
+				io.WriteString(w, "<title>vZJX Radar Training Sim</title><p>The login was canceled. You can close this page.")
 			} else {
-				io.WriteString(w, "<title>vice testing</title><p>You're logged in. You can close this page and go back to vice.")
+				io.WriteString(w, "<title>vZJX Radar Training Sim</title><p>You're logged in. You can close this page and go back to the sim.")
 			}
 			select {
 			case results <- res:

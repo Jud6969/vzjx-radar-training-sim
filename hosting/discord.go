@@ -22,7 +22,7 @@ const (
 	DiscordRoleID   = "1311423099761201282"
 
 	discordAPI       = "https://discord.com/api/v10"
-	discordUserAgent = "vice-testing/1.0"
+	discordUserAgent = "radar-training-sim/1.0"
 )
 
 // errLogin starts the relay's reply to a token that Discord doesn't accept, for

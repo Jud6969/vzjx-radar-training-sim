@@ -75,7 +75,7 @@ jobs:
       run: |
         git submodule update --init --depth 1
         export GIT_LFS_SKIP_SMUDGE=1
-        src="$RUNNER_TEMP/src/ViceTesting-source"
+        src="$RUNNER_TEMP/src/vZJXRadarTrainingSim-source"
         mkdir -p "$src"
         git -c filter.lfs.smudge= -c filter.lfs.process= -c filter.lfs.required=false archive HEAD | tar -x -C "$src"
         for m in whisper.cpp sherpa-onnx; do
@@ -85,14 +85,14 @@ jobs:
         test -f "$src/hosting/host.go"
         test -f "$src/whisper.cpp/LICENSE"
         test -f "$src/sherpa-onnx/LICENSE"
-        (cd "$RUNNER_TEMP/src" && zip -qry ViceTesting-source.zip ViceTesting-source)
-        mv "$RUNNER_TEMP/src/ViceTesting-source.zip" .
-        ls -l ViceTesting-source.zip
+        (cd "$RUNNER_TEMP/src" && zip -qry vZJXRadarTrainingSim-source.zip vZJXRadarTrainingSim-source)
+        mv "$RUNNER_TEMP/src/vZJXRadarTrainingSim-source.zip" .
+        ls -l vZJXRadarTrainingSim-source.zip
 
     - uses: actions/upload-artifact@v7
       with:
         name: source
-        path: ViceTesting-source.zip
+        path: vZJXRadarTrainingSim-source.zip
         retention-days: 1
         compression-level: 0
 
@@ -191,12 +191,12 @@ jobs:
         go run windows/makeinstaller.go > installer.wxs
         candle.exe installer.wxs
         light.exe -ext WixUIExtension installer.wixobj
-        mv installer.msi "ViceTesting-$GITHUB_REF_NAME-installer.msi"
+        mv installer.msi "vZJXRadarTrainingSim-$GITHUB_REF_NAME-installer.msi"
 
     - name: Publish to the releases page
       shell: bash
       env:
         GH_TOKEN: ${{ github.token }}
       run: |
-        gh release create "$GITHUB_REF_NAME" ViceTesting-*.msi --title "vice testing $GITHUB_REF_NAME" \
+        gh release create "$GITHUB_REF_NAME" vZJXRadarTrainingSim-*.msi --title "vZJX Radar Training Sim (vice) $GITHUB_REF_NAME" \
           --notes "Experimental, unofficial, modified version of vice by Matt Pharr and the vice contributors (https://github.com/mmp/vice). Licensed under GPL-3.0, no warranty; see NOTICE.txt and LICENSE.txt. The source code is an option in the installer. Everyone in a session needs this same version."

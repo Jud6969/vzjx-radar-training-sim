@@ -623,7 +623,7 @@ func runGUI(config *Config, configErr error, lg *log.Logger) error {
 	ttsErrorShown := false
 
 	for {
-		plat.SetWindowTitle("vice testing: " + controlClient.Status())
+		plat.SetWindowTitle("vZJX Radar Training Sim: " + controlClient.Status())
 
 		if controlClient == nil {
 			SetDiscordStatus(DiscordStatus{Start: mgr.ConnectionStartTime()}, config, lg)

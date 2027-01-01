@@ -78,7 +78,7 @@ var (
 		openSTTSettings bool // open the speech to text section when the settings window is next drawn
 	}
 
-	//go:embed icons/generic/vice-icon-256.png
+	//go:embed icons/vzjx/icon-256.png
 	iconPNG string
 )
 
@@ -397,7 +397,7 @@ func uiResetControlClient(c *client.ControlClient, config *Config, p platform.Pl
 
 func showAboutDialog() {
 	flags := imgui.WindowFlagsAlwaysAutoResize | imgui.WindowFlagsNoSavedSettings
-	imgui.BeginV("About vice...", &ui.showAboutDialog, flags)
+	imgui.BeginV("About vZJX Radar Training Sim...", &ui.showAboutDialog, flags)
 
 	imgui.Image(*imgui.NewTextureRefTextureID(imgui.TextureID(ui.iconTextureID)), imgui.Vec2{256, 256})
 
@@ -410,13 +410,18 @@ func showAboutDialog() {
 	}
 
 	gui.PushFont(ui.aboutFont)
-	center("vice")
-	center(gui.Icons.Copyright + "2023-2026 Matt Pharr")
+	center("vZJX Radar Training Sim (vice)")
+	center("An unofficial, modified version of vice")
+	center("vice: " + gui.Icons.Copyright + "2023-2026 Matt Pharr")
 	center("Licensed under the GPL, Version 3")
 	if imgui.IsItemHovered() && imgui.IsMouseClickedBool(imgui.MouseButton(0)) {
 		browser.OpenURL("https://www.gnu.org/licenses/gpl-3.0.html")
 	}
 	center("Source code: " + gui.Icons.Github)
+	if imgui.IsItemHovered() && imgui.IsMouseClickedBool(imgui.MouseButton(0)) {
+		browser.OpenURL("https://github.com/Jud6969/vzjx-radar-training-sim")
+	}
+	center("Original vice: " + gui.Icons.Github)
 	if imgui.IsItemHovered() && imgui.IsMouseClickedBool(imgui.MouseButton(0)) {
 		browser.OpenURL("https://github.com/mmp/vice")
 	}

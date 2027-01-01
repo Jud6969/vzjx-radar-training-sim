@@ -1,4 +1,6 @@
-# vice testing
+# vZJX Radar Training Sim (vice)
+
+A radar training simulator for the Virtual Jacksonville ARTCC (vZJX) on VATSIM, based on vice.
 
 **This is an experimental repo.** It is a modified version of [vice](https://github.com/mmp/vice), the ATC simulator by Matt Pharr and the vice contributors, changed by Jud6969 since 2027-01-01. I claim nothing here as my original work. It isn't an official vice build, so don't report its problems to vice.
 
@@ -12,7 +14,7 @@ The installer carries its own source code, which the GPL requires. It is off by 
 - **Hosting needs a Discord role.** The host logs in to Discord in their browser, and the relay checks with Discord that they have the host role each time they start a session. vice keeps the login in `%APPDATA%\ViceTesting\discord-login.json`. Joining needs no login.
 - **Only one shared session runs at a time.** While someone hosts, nobody else can, and only the host can create its sim.
 - **Hosting stops** when the host quits vice, or 30 seconds after the last controller has left.
-- **It installs next to a normal vice**, as "Vice Testing", with its own settings folder (`%APPDATA%\ViceTesting`).
+- **It installs next to a normal vice**, as "vZJX Radar Training Sim", with its own settings folder (`%APPDATA%\ViceTesting`).
 - Weather still comes from the official vice server, and the resource files from vice's own storage. Everything else that vice sends to a server goes to the host.
 - It doesn't offer updates to official vice releases.
 

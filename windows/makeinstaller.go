@@ -135,8 +135,8 @@ func main() {
 
 const xmlTemplate = `<?xml version='1.0' encoding='utf-8'?>
 <Wix xmlns='http://schemas.microsoft.com/wix/2006/wi'>
-  <Product Name='Vice Testing'
-	   Manufacturer='vice testing (unofficial build)'
+  <Product Name='vZJX Radar Training Sim (vice)'
+	   Manufacturer='vZJX (unofficial vice build)'
 	   Id='*'
 	   UpgradeCode='a652e991-c906-5c7d-b7b6-eae57fcaff64'
 	   Language='1033'
@@ -145,23 +145,23 @@ const xmlTemplate = `<?xml version='1.0' encoding='utf-8'?>
 	   >
     <Package Id='*'
     	     Keywords='Installer'
-	     Description="Vice Testing Installer"
-	     Manufacturer='vice testing (unofficial build)'
+	     Description="vZJX Radar Training Sim (vice) Installer"
+	     Manufacturer='vZJX (unofficial vice build)'
 	     InstallerVersion='100'
 	     Languages='1033'
 	     Compressed='yes'
 	     SummaryCodepage='1252'
 	     />
 
-    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A later version of Vice Testing is already installed. Setup will now exit." />
+    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A later version of vZJX Radar Training Sim is already installed. Setup will now exit." />
 
     <MediaTemplate EmbedCab="yes" />
 
     <Directory Id="TARGETDIR" Name="SourceDir">
       <Directory Id="ProgramFilesFolder">
-        <Directory Id="INSTALLFOLDER" Name="Vice Testing">
+        <Directory Id="INSTALLFOLDER" Name="vZJX Radar Training Sim">
           <Component Id="ViceExe" Guid='50a1027e-0c61-59cc-851e-9796b28291b9'>
-            <File KeyPath="yes" Name="Vice.exe" Source="Vice.exe"></File>
+            <File Id="Vice.exe" KeyPath="yes" Name="vZJXRadarSim.exe" Source="Vice.exe"></File>
           </Component>
           <Component Id="BackshopExe" Guid='80aa0901-c656-5210-99cd-2a44a3855890'>
             <File KeyPath="yes" Name="backshop.exe" Source="backshop.exe"></File>
@@ -202,7 +202,7 @@ const xmlTemplate = `<?xml version='1.0' encoding='utf-8'?>
             <File Source="CREDITS.txt"></File>
           </Component>
           <Component Id="SourceCode" Guid='8e1b6f0d-25c7-4a94-b3de-60f2a9d4c713'>
-            <File KeyPath="yes" Source="ViceTesting-source.zip"></File>
+            <File KeyPath="yes" Source="vZJXRadarTrainingSim-source.zip"></File>
           </Component>
           <Directory Id="MyFontsFolder" Name="fonts">
             <Component Id="FontsId" Guid="fa11aac6-7b03-5a20-8e7d-8584f0091759">
@@ -213,20 +213,20 @@ const xmlTemplate = `<?xml version='1.0' encoding='utf-8'?>
         </Directory>
 
 	<Directory Id="ProgramMenuFolder">
-	  <Directory Id="ApplicationProgramsFolder" Name="Vice Testing"/>
+	  <Directory Id="ApplicationProgramsFolder" Name="vZJX Radar Training Sim"/>
 	</Directory>
 
 	<Directory Id="DesktopFolder" Name="Desktop">
           <Component Id="ApplicationShortcutDesktop" Guid="*">
             <Shortcut Id="ApplicationDesktopShortcut"
-                      Name="Vice Testing"
+                      Name="vZJX Radar Training Sim"
                       Description="Vice ATC Simulator"
                       Target="[#Vice.exe]"
                       WorkingDirectory="INSTALLFOLDER"/>
             <RemoveFolder Id="DesktopFolder" On="uninstall"/>
             <RegistryValue
                 Root="HKCU"
-                Key="Software\Vice Testing"
+                Key="Software\vZJX Radar Training Sim"
                 Name="installed"
                 Type="integer"
                 Value="1"
@@ -269,21 +269,21 @@ const xmlTemplate = `<?xml version='1.0' encoding='utf-8'?>
     <DirectoryRef Id="ApplicationProgramsFolder">
       <Component Id="ApplicationShortcut" Guid='aa6f3b61-9024-5fe5-a75a-36071a4dbdb8'>
         <Shortcut Id="ApplicationStartMenuShortcut"
-                  Name="Vice Testing"
+                  Name="vZJX Radar Training Sim"
                   Description="ATC Simulator"
                   Target="[#Vice.exe]"
                   WorkingDirectory="INSTALLFOLDER"/>
         <RemoveFolder Id="ApplicationProgramsFolder" On="uninstall"/>
-        <RegistryValue Root="HKCU" Key="Software\Vice Testing" Name="installed" Type="integer" Value="1" KeyPath="yes"/>
+        <RegistryValue Root="HKCU" Key="Software\vZJX Radar Training Sim" Name="installed" Type="integer" Value="1" KeyPath="yes"/>
       </Component>
       <Component Id="BackshopShortcut" Guid='06c7269a-36af-53d5-b14d-f9363f1f148c'>
         <Shortcut Id="BackshopStartMenuShortcut"
-                  Name="Backshop Testing"
+                  Name="vZJX Backshop"
                   Description="vice facility engineering tool"
                   Target="[#backshop.exe]"
                   WorkingDirectory="INSTALLFOLDER"/>
         <RemoveFolder Id="BackshopProgramsFolder" Directory="ApplicationProgramsFolder" On="uninstall"/>
-        <RegistryValue Root="HKCU" Key="Software\Vice Testing" Name="backshop" Type="integer" Value="1" KeyPath="yes"/>
+        <RegistryValue Root="HKCU" Key="Software\vZJX Radar Training Sim" Name="backshop" Type="integer" Value="1" KeyPath="yes"/>
       </Component>
     </DirectoryRef>
 

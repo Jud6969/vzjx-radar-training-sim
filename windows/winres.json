@@ -2,13 +2,13 @@
   "RT_GROUP_ICON": {
     "APP": {
       "0000": [
-        "../cmd/vice/icons/windows/vice-icon-256.png",
-        "../cmd/vice/icons/windows/vice-icon-128.png",
-        "../cmd/vice/icons/windows/vice-icon-64.png",
-        "../cmd/vice/icons/windows/vice-icon-48.png",
-        "../cmd/vice/icons/windows/vice-icon-32.png",
-        "../cmd/vice/icons/windows/vice-icon-24.png",
-        "../cmd/vice/icons/windows/vice-icon-16.png"
+        "../cmd/vice/icons/vzjx/icon-256.png",
+        "../cmd/vice/icons/vzjx/icon-128.png",
+        "../cmd/vice/icons/vzjx/icon-64.png",
+        "../cmd/vice/icons/vzjx/icon-48.png",
+        "../cmd/vice/icons/vzjx/icon-32.png",
+        "../cmd/vice/icons/vzjx/icon-24.png",
+        "../cmd/vice/icons/vzjx/icon-16.png"
       ]
     }
   },
@@ -44,14 +44,14 @@
           "0409": {
             "Comments": "",
             "CompanyName": "",
-            "FileDescription": "",
+            "FileDescription": "vZJX Radar Training Sim (vice)",
             "FileVersion": "",
             "InternalName": "",
             "LegalCopyright": "©2023 Matt Pharr",
             "LegalTrademarks": "",
             "OriginalFilename": "",
             "PrivateBuild": "",
-            "ProductName": "Vice",
+            "ProductName": "vZJX Radar Training Sim (vice)",
             "ProductVersion": "",
             "SpecialBuild": ""
           }
