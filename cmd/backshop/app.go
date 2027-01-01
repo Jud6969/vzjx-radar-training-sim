@@ -150,8 +150,9 @@ func newApp(config *Config, plat platform.Platform, render renderer.Renderer, cr
 	// Neither of these has anywhere to put a dialog under -selftest, which
 	// runs without a window.
 	if plat != nil {
+		// Updates to vice's own releases don't apply to this build.
 		a.newReleaseChan = make(chan *util.Release)
-		go checkForNewRelease(a.newReleaseChan, lg)
+		close(a.newReleaseChan)
 
 		if config.WhatsNewIndex < len(whatsNew) {
 			a.showDialog(&whatsNewDialog{config: config})

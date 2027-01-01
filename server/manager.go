@@ -57,6 +57,9 @@ type SimManager struct {
 	startTime time.Time
 	httpPort  int
 	local     bool
+
+	// stopped ends the sims; see SharedServer.
+	stopped atomic.Bool
 }
 
 ///////////////////////////////////////////////////////////////////////////
@@ -85,7 +88,9 @@ func NewSimManager(config LaunchConfig, tables *scenario.Tables, lg *log.Logger)
 		}
 	}
 
-	sm.launchHTTPServer()
+	if !config.NoHTTPServer {
+		sm.launchHTTPServer()
+	}
 
 	return sm
 }
@@ -386,7 +391,7 @@ func (sm *SimManager) runSimUpdateLoop(session *simSession) {
 			session.sim.Update()
 			idle = session.sim.IdleTime()
 		})
-		if !sm.local && idle >= simIdleLimit {
+		if sm.stopped.Load() || (!sm.local && idle >= simIdleLimit) {
 			break
 		}
 

@@ -33,17 +33,6 @@ func (a *app) drawDialogs() {
 	}
 }
 
-// checkForNewRelease sends along a release newer than the running build if
-// there is one. It runs in a goroutine since it makes a network request
-// that may take some time (or may even time out, etc.)
-func checkForNewRelease(ch chan *util.Release, lg *log.Logger) {
-	defer close(ch)
-
-	if release := util.NewerRelease(lg); release != nil {
-		ch <- release
-	}
-}
-
 // pollNewRelease puts up the new release dialog once the check that
 // newApp started has something to say.
 func (a *app) pollNewRelease() {

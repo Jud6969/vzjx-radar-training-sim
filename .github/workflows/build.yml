@@ -1,0 +1,169 @@
+# Builds the Windows installer and puts it on the private releases page.
+# Push a tag such as v0.15.6-test1 to start it. Adapted from vice's ci.yml.
+name: build
+
+on:
+  push:
+    tags: ['v*-test*']
+
+permissions:
+  contents: write
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      key: ${{ steps.key.outputs.key }}
+    steps:
+    - uses: actions/checkout@v6
+      with:
+        lfs: false
+
+    - name: Name the cache entry
+      id: key
+      run: echo "key=lfs-objects-v3-$(git lfs ls-files --long | cut -d' ' -f1 | sort -u | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+    - id: lfs
+      uses: actions/cache/restore@v5
+      with:
+        path: .git/lfs/objects
+        key: ${{ steps.key.outputs.key }}
+        restore-keys: lfs-objects-v3-
+        enableCrossOsArchive: true
+
+    - name: Fetch LFS objects
+      run: |
+        git lfs install
+        git lfs pull
+        git lfs prune
+        git lfs fsck --objects
+
+    - if: steps.lfs.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v5
+      with:
+        path: .git/lfs/objects
+        key: ${{ steps.key.outputs.key }}
+        enableCrossOsArchive: true
+
+    - uses: actions/setup-go@v6
+      with:
+        go-version-file: go.mod
+
+    - name: Test the server and hosting
+      env:
+        CGO_ENABLED: 0
+      run: go test ./hosting ./server ./util ./log
+
+    # Installed copies download the resources from vice's own storage, so this
+    # build can only use resource files that vice itself has published.
+    - name: List the resources and check that vice publishes them
+      run: |
+        go run ./cmd/bundleresources -no-upload
+        jq -r 'to_entries[] | "\(.value.hash) \(.key)"' manifest.json > files.txt
+        wc -l < files.txt
+        xargs -P 16 -L 1 sh -c 'curl -sfI --retry 3 -o /dev/null "https://vice-resources.pharr.org/$0" || echo "$@"' < files.txt > missing.txt
+        if [ -s missing.txt ]; then
+          echo "::error::Changed or unpublished resource files:"; head -50 missing.txt; exit 1
+        fi
+
+    - uses: actions/upload-artifact@v7
+      with:
+        name: manifest-json
+        path: manifest.json
+        retention-days: 1
+
+  windows:
+    needs: prepare
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+    - uses: actions/checkout@v6
+      with:
+        lfs: false
+        fetch-depth: 0
+        submodules: true
+
+    - uses: ./.github/actions/lfs-checkout
+      with:
+        key: ${{ needs.prepare.outputs.key }}
+
+    - uses: actions/setup-go@v6
+      with:
+        go-version-file: go.mod
+
+    - uses: actions/checkout@v6
+      with:
+        repository: mmp/vice-windows-ext
+        path: ./ext
+
+    - name: Install Windows prebuilts
+      working-directory: ./ext
+      shell: bash
+      run: |
+        7z x -bso0 SDL2-devel-2.24.0-mingw.zip
+        curl -fL -o mingw-posix.7z https://github.com/niXman/mingw-builds-binaries/releases/download/12.2.0-rt_v10-rev0/x86_64-12.2.0-release-posix-seh-rt_v10-rev0.7z
+        7z x -bso0 mingw-posix.7z -omingw
+        echo "${{ github.workspace }}/ext/mingw/mingw64/bin" >> $GITHUB_PATH
+        cd ..
+        cp ext/mingw/mingw64/bin/{libgcc_s_seh-1,libstdc++-6,libwinpthread-1}.dll windows/
+        cp ext/SDL2-2.24.0/x86_64-w64-mingw32/bin/SDL2.dll windows/
+
+    - name: Install Vulkan SDK
+      shell: pwsh
+      run: |
+        $ErrorActionPreference = 'Stop'
+        $v = '1.4.357.0'
+        Invoke-WebRequest "https://sdk.lunarg.com/sdk/download/$v/windows/vulkansdk-windows-X64-$v.exe" -OutFile "$env:TEMP\vulkan.exe"
+        Start-Process "$env:TEMP\vulkan.exe" -ArgumentList '--accept-licenses --default-answer --confirm-command install' -Wait -NoNewWindow
+        "VULKAN_SDK=C:\VulkanSDK\$v" >> $env:GITHUB_ENV
+        "C:\VulkanSDK\$v\Bin" >> $env:GITHUB_PATH
+
+    - name: Get submodule commits
+      id: sha
+      shell: bash
+      run: |
+        echo "sherpa=$(git -C sherpa-onnx rev-parse HEAD)" >> $GITHUB_OUTPUT
+        echo "whisper=$(git -C whisper.cpp rev-parse HEAD)" >> $GITHUB_OUTPUT
+
+    - uses: actions/cache@v5
+      with:
+        path: sherpa-onnx/build_go
+        key: sherpa-${{ steps.sha.outputs.sherpa }}-${{ hashFiles('build.bat') }}
+
+    - uses: actions/cache@v5
+      with:
+        path: whisper.cpp/build_go
+        key: whisper-${{ steps.sha.outputs.whisper }}-sdk1.4.357.0-${{ hashFiles('build.bat') }}
+
+    - uses: actions/download-artifact@v8
+      with:
+        name: manifest-json
+        path: util/
+
+    - name: Build
+      shell: pwsh
+      env:
+        CGO_CFLAGS: "-I ../ext/SDL2-2.24.0/x86_64-w64-mingw32/include"
+        CGO_CPPFLAGS: "-I ../ext/SDL2-2.24.0/x86_64-w64-mingw32/include"
+      run: |
+        $env:CGO_LDFLAGS = "-L ../ext/SDL2-2.24.0/x86_64-w64-mingw32/lib -L $env:VULKAN_SDK/Lib"
+        .\build.bat --icons --release
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+    - name: Create installer
+      shell: bash
+      run: |
+        export PATH="$PATH:/c/Program Files (x86)/WiX Toolset v3.14/bin"
+        go run windows/makeinstaller.go > installer.wxs
+        candle.exe installer.wxs
+        light.exe -ext WixUIExtension installer.wixobj
+        mv installer.msi "ViceTesting-$GITHUB_REF_NAME-installer.msi"
+
+    - name: Publish to the private releases page
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        gh release create "$GITHUB_REF_NAME" ViceTesting-*.msi --title "vice testing $GITHUB_REF_NAME" \
+          --notes "Experimental, unofficial build of vice by Matt Pharr and contributors (https://github.com/mmp/vice), GPL-3.0. Everyone in a session needs this same version."

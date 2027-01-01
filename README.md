@@ -1,3 +1,36 @@
+# vice testing
+
+**This is an experimental repo.** It is a copy of [vice](https://github.com/mmp/vice), the ATC simulator by Matt Pharr and its contributors. I claim nothing here as my original work. vice's license (GPL-3.0, `LICENSE.txt`) and credits (`CREDITS.txt`) apply. It isn't an official vice build, so don't report its problems to vice.
+
+## What is different
+
+- **Multi-controller sims run on the host's PC.** Nothing runs until the host picks "Create a sim on the shared vice server" in vice's New Simulation window. That starts the server inside vice and opens an outgoing tunnel to a relay server, so the host needs no open port. Others see the sim in the same window and join as usual.
+- **Hosting stops** when the host quits vice, or 30 seconds after the last controller has left. The relay then stops listening.
+- **Only a PC with the host key can host** (`%APPDATA%\ViceTesting\host-key`). The key isn't in this repo or the installer. Never commit or share it. Without it, vice can only join.
+- **It installs next to a normal vice**, as "Vice Testing", with its own settings folder (`%APPDATA%\ViceTesting`).
+- Weather still comes from the official vice server, and the resource files from vice's own storage. Everything else that vice sends to a server goes to the host.
+- It doesn't offer updates to official vice releases.
+
+The code for this is in `hosting/`, `server/shared.go` and `client/connectmgr.go`.
+
+## Relay server
+
+The relay is OpenSSH with a `vicetunnel` account that may only listen on TCP port 47400 (`/etc/ssh/sshd_config.d/20-vicetunnel.conf`). Its firewall must let that port in.
+
+## Building
+
+Push a tag such as `v0.15.6-test1`. GitHub builds the Windows installer and puts it on the private Releases page. Changed files under `resources/` can't be shipped this way, because installed copies download them from vice's storage; the build stops if there are any.
+
+`VICE_LIVE_HOSTING=1 go test -v -run TestLive ./hosting` tests hosting through the real relay.
+
+## Updating from vice
+
+The `upstream` branch holds unmodified snapshots of vice. To update, commit a new snapshot there and merge it into `main`.
+
+---
+
+The original README follows.
+
 vice
 ====
 

@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/mmp/vice/hosting"
 	"github.com/mmp/vice/log"
 	"github.com/mmp/vice/platform/audio"
 	"github.com/mmp/vice/scenario"
@@ -40,6 +41,13 @@ type ConnectionManager struct {
 	LocalServer   *Server
 	RemoteServer  *Server
 	serverAddress string
+
+	// host is the shared server when this vice runs it; RemoteServer is then
+	// a direct connection to it. hostEmptySince is when its last controller
+	// left, or zero if there are any.
+	host           *hosting.Host
+	hostEmptySince time.Time
+	canHost        bool
 
 	// localManager is the local server's SimManager. The client reads its
 	// scenarios from it: they are the remote server's as well, since a
@@ -85,6 +93,7 @@ func MakeServerManager(serverAddress string, ttsEnabled, reportsEnabled func() b
 	onError func(error)) (*ConnectionManager, util.ErrorLogger) {
 	cm := &ConnectionManager{
 		serverAddress:           serverAddress,
+		canHost:                 hosting.CanHost(),
 		lastRemoteServerAttempt: time.Now(),
 		remoteSimServerChan:     TryConnectRemoteServer(serverAddress, lg),
 		ttsEnabled:              ttsEnabled,
@@ -98,7 +107,7 @@ func MakeServerManager(serverAddress string, ttsEnabled, reportsEnabled func() b
 		onError:                 onError,
 	}
 	go uploadNavTraces(cm.navTraceUploads, lg)
-	errorLogger := cm.launchLocalServer(serverAddress, lg)
+	errorLogger := cm.launchLocalServer(server.ViceWeatherAddress, lg)
 	return cm, errorLogger
 }
 
@@ -170,6 +179,114 @@ func (cm *ConnectionManager) dropRemoteServer() {
 		cm.RemoteServer.Close()
 		cm.RemoteServer = nil
 	}
+}
+
+// hostEmptyLimit is how long the shared server that this vice hosts keeps
+// running with nobody signed on.
+const hostEmptyLimit = 30 * time.Second
+
+// CanCreateShared reports whether the user can create a sim on the shared
+// server: someone is hosting it, or this vice can.
+func (cm *ConnectionManager) CanCreateShared() bool {
+	return cm.RemoteServer != nil || cm.canHost
+}
+
+// SharedServer returns the shared server for creating a sim on, starting to
+// host it if nobody is.
+func (cm *ConnectionManager) SharedServer(lg *log.Logger) (*Server, error) {
+	if cm.RemoteServer != nil {
+		return cm.RemoteServer, nil
+	}
+
+	if cm.host == nil {
+		scenarios := cm.scenarios(nil, lg)
+		if scenarios == nil {
+			return nil, ErrNoScenarioForSim
+		}
+		host, err := hosting.Start(scenarios, lg)
+		if err != nil {
+			return nil, err
+		}
+		cm.host = host
+		cm.hostEmptySince = time.Time{}
+	}
+
+	// An attempt to connect through the relay may be under way; its result
+	// must not replace the direct connection.
+	cm.dropConnectionAttempt()
+
+	conn := <-connectToServer(cm.dialShared(lg))
+	if conn.Err != nil {
+		cm.StopHosting()
+		return nil, conn.Err
+	}
+	cm.setRemoteServer(conn.Server, lg)
+	return cm.RemoteServer, nil
+}
+
+// StopHosting stops the shared server if this vice is hosting it.
+func (cm *ConnectionManager) StopHosting() {
+	if cm.host == nil {
+		return
+	}
+	cm.dropConnectionAttempt()
+	cm.dropRemoteServer()
+	cm.host.Close()
+	cm.host = nil
+	cm.lastRemoteServerAttempt = time.Now()
+}
+
+// stopHostingIfEmpty stops hosting once every controller has been gone for a
+// while, which gives one who lost the connection time to come back.
+func (cm *ConnectionManager) stopHostingIfEmpty() {
+	if cm.host == nil {
+		return
+	}
+	if cm.host.Controllers() > 0 {
+		cm.hostEmptySince = time.Time{}
+	} else if cm.hostEmptySince.IsZero() {
+		cm.hostEmptySince = time.Now()
+	} else if time.Since(cm.hostEmptySince) > hostEmptyLimit {
+		cm.StopHosting()
+	}
+}
+
+// dialShared returns the function that connects to the shared server: directly
+// if this vice is hosting it, and through the relay otherwise.
+func (cm *ConnectionManager) dialShared(lg *log.Logger) func() (*RPCClient, error) {
+	if host := cm.host; host != nil {
+		return func() (*RPCClient, error) {
+			conn, err := host.Dial()
+			if err != nil {
+				return nil, err
+			}
+			return makeRPCClient(conn, conn.RemoteAddr().String(), lg)
+		}
+	}
+	return func() (*RPCClient, error) { return getClient(cm.serverAddress, lg) }
+}
+
+// dropConnectionAttempt forgets a connection attempt that is under way and
+// closes the connection if it succeeds.
+func (cm *ConnectionManager) dropConnectionAttempt() {
+	if ch := cm.remoteSimServerChan; ch != nil {
+		go func() {
+			if conn := <-ch; conn.Server != nil {
+				conn.Server.Close()
+			}
+		}()
+		cm.remoteSimServerChan = nil
+	}
+}
+
+func (cm *ConnectionManager) setRemoteServer(srv *Server, lg *log.Logger) {
+	cm.RemoteServer = srv
+	// Update existing client with remote server for STT log reporting
+	if cm.client != nil && cm.ClientIsLocal() {
+		cm.client.SetRemoteServer(srv.RPCClient)
+	}
+	// Set crash report client so crashes are reported to the remote server
+	lg.SetCrashReportClient(srv.RPCClient.Client)
 }
 
 // maxQueuedNavTraces bounds how many finished traces wait in each of
@@ -451,6 +568,7 @@ func (cm *ConnectionManager) ConnectToSim(config server.JoinSimRequest, initials
 func (cm *ConnectionManager) Update(p audio.Engine, lg *log.Logger) {
 	select {
 	case remoteServerConn := <-cm.remoteSimServerChan:
+		cm.remoteSimServerChan = nil
 		if err := remoteServerConn.Err; err != nil {
 			lg.Info("Unable to connect to remote server", slog.Any("error", err))
 
@@ -462,13 +580,7 @@ func (cm *ConnectionManager) Update(p audio.Engine, lg *log.Logger) {
 			}
 			cm.RemoteServer = nil
 		} else {
-			cm.RemoteServer = remoteServerConn.Server
-			// Update existing client with remote server for STT log reporting
-			if cm.client != nil && cm.ClientIsLocal() {
-				cm.client.SetRemoteServer(cm.RemoteServer.RPCClient)
-			}
-			// Set crash report client so crashes are reported to the remote server
-			lg.SetCrashReportClient(cm.RemoteServer.RPCClient.Client)
+			cm.setRemoteServer(remoteServerConn.Server, lg)
 		}
 
 	default:
@@ -476,8 +588,10 @@ func (cm *ConnectionManager) Update(p audio.Engine, lg *log.Logger) {
 
 	if cm.RemoteServer == nil && !cm.localOnly && time.Since(cm.lastRemoteServerAttempt) > 10*time.Second && !cm.serverRPCVersionMismatch {
 		cm.lastRemoteServerAttempt = time.Now()
-		cm.remoteSimServerChan = TryConnectRemoteServer(cm.serverAddress, lg)
+		cm.dropConnectionAttempt()
+		cm.remoteSimServerChan = connectToServer(cm.dialShared(lg))
 	}
+	cm.stopHostingIfEmpty()
 
 	cm.sendNavTraces()
 	cm.startSTTBenchmark(lg)
@@ -561,9 +675,14 @@ func makeRPCClient(conn net.Conn, hostname string, lg *log.Logger) (*RPCClient, 
 }
 
 func TryConnectRemoteServer(hostname string, lg *log.Logger) chan *serverConnection {
+	return connectToServer(func() (*RPCClient, error) { return getClient(hostname, lg) })
+}
+
+// connectToServer connects to the shared server with dial in the background.
+func connectToServer(dial func() (*RPCClient, error)) chan *serverConnection {
 	ch := make(chan *serverConnection, 1)
 	go func() {
-		if client, err := getClient(hostname, lg); err != nil {
+		if client, err := dial(); err != nil {
 			ch <- &serverConnection{Err: err}
 			return
 		} else {

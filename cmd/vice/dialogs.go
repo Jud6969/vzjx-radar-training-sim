@@ -243,14 +243,6 @@ func (yn *YesOrNoModalClient) Draw() int {
 	return -1
 }
 
-func checkForNewRelease(newReleaseDialogChan chan *NewReleaseModalClient, lg *log.Logger) {
-	defer close(newReleaseDialogChan)
-
-	if release := util.NewerRelease(lg); release != nil {
-		newReleaseDialogChan <- &NewReleaseModalClient{version: release.TagName, date: release.Created}
-	}
-}
-
 type NewReleaseModalClient struct {
 	version string
 	date    time.Time

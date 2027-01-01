@@ -5,6 +5,7 @@
 package server
 
 import (
+	"fmt"
 	"net"
 	"net/rpc"
 	"os"
@@ -133,9 +134,18 @@ import (
 // 122: added Override to flight plan and handoff RPC argument structs
 const ViceSerializeVersion = 122
 
-const ViceServerAddress = "vice.pharr.org"
-const ViceServerPort = 8000 - 90 + ViceRPCVersion
+// ViceServerAddress is the relay that the shared server is reached through
+// while someone is hosting (see package hosting). Nothing listens on
+// ViceServerPort otherwise.
+const ViceServerAddress = "45.79.253.129"
+const ViceServerPort = 47400
 const ViceRPCVersion = ViceSerializeVersion
+
+// ViceWeatherAddress is the official vice server. Only weather comes from it:
+// it alone has the radar images and the full history of winds. Without it,
+// sims use the weather in the resources.
+var ViceWeatherAddress = net.JoinHostPort("vice.pharr.org", strconv.Itoa(8000-90+ViceRPCVersion))
+
 const ViceHTTPServerPort = 6502
 
 // rpcConnIdleTimeout bounds how long the public server waits for the next
@@ -153,6 +163,9 @@ type LaunchConfig struct {
 	Port          int    // if 0, finds an open one
 	ServerAddress string // address to use for remote TTS provider
 	IsLocal       bool
+
+	// NoHTTPServer leaves out the server's status and profiling pages.
+	NoHTTPServer bool
 
 	// NavTraceUploads saves the nav traces that clients upload; the server
 	// only drops them if it is nil.
@@ -223,14 +236,9 @@ func makeServer(config LaunchConfig, lg *log.Logger) (*SimManager, int, func(), 
 	sm := NewSimManager(config, tables, lg)
 
 	serverFunc := func() {
-		server := rpc.NewServer()
-
-		if err := server.Register(sm); err != nil {
-			lg.Errorf("unable to register SimManager: %v", err)
-			os.Exit(1)
-		}
-		if err := server.RegisterName("Sim", &dispatcher{sm: sm}); err != nil {
-			lg.Errorf("unable to register dispatcher: %v", err)
+		server, err := makeRPCServer(sm)
+		if err != nil {
+			lg.Errorf("%v", err)
 			os.Exit(1)
 		}
 
@@ -242,29 +250,46 @@ func makeServer(config LaunchConfig, lg *log.Logger) (*SimManager, int, func(), 
 				lg.Errorf("Accept error: %v", err)
 				continue
 			}
-			lg.Infof("%s: new connection", conn.RemoteAddr())
-
-			// The public server drops connections whose peer has stopped
-			// sending or stopped reading: a client that crashed or dropped off
-			// the network leaves its socket open, and ServeCodec would
-			// otherwise hold the connection (and its compression buffers) until
-			// an EOF that never comes. Local servers accept only their own
-			// client, which may sit idle on the scenario-selection screen, so
-			// they are left untimed.
-			c := net.Conn(conn)
-			if !config.IsLocal {
-				c = util.MakeTimeoutConn(conn, rpcConnIdleTimeout, rpcConnWriteTimeout)
-			}
-
-			if cc, err := util.MakeCompressedConn(util.MakeLoggingConn(c, lg)); err != nil {
-				lg.Errorf("MakeCompressedConn: %v", err)
-			} else {
-				codec := util.MakeMessagepackServerCodec(cc, lg)
-				codec = util.MakeLoggingServerCodec(conn.RemoteAddr().String(), codec, lg)
-				go server.ServeCodec(codec)
-			}
+			serveConn(server, conn, config.IsLocal, lg)
 		}
 	}
 
 	return sm, rpcPort, serverFunc, errorLogger
+}
+
+// makeRPCServer returns an RPC server for sm's methods.
+func makeRPCServer(sm *SimManager) (*rpc.Server, error) {
+	server := rpc.NewServer()
+	if err := server.Register(sm); err != nil {
+		return nil, fmt.Errorf("unable to register SimManager: %w", err)
+	}
+	if err := server.RegisterName("Sim", &dispatcher{sm: sm}); err != nil {
+		return nil, fmt.Errorf("unable to register dispatcher: %w", err)
+	}
+	return server, nil
+}
+
+// serveConn serves a connection that was just accepted on its own goroutine.
+func serveConn(server *rpc.Server, conn net.Conn, isLocal bool, lg *log.Logger) {
+	lg.Infof("%s: new connection", conn.RemoteAddr())
+
+	// The public server drops connections whose peer has stopped
+	// sending or stopped reading: a client that crashed or dropped off
+	// the network leaves its socket open, and ServeCodec would
+	// otherwise hold the connection (and its compression buffers) until
+	// an EOF that never comes. Local servers accept only their own
+	// client, which may sit idle on the scenario-selection screen, so
+	// they are left untimed.
+	c := net.Conn(conn)
+	if !isLocal {
+		c = util.MakeTimeoutConn(conn, rpcConnIdleTimeout, rpcConnWriteTimeout)
+	}
+
+	if cc, err := util.MakeCompressedConn(util.MakeLoggingConn(c, lg)); err != nil {
+		lg.Errorf("MakeCompressedConn: %v", err)
+	} else {
+		codec := util.MakeMessagepackServerCodec(cc, lg)
+		codec = util.MakeLoggingServerCodec(conn.RemoteAddr().String(), codec, lg)
+		go server.ServeCodec(codec)
+	}
 }

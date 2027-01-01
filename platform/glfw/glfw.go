@@ -101,7 +101,7 @@ func New(config *platform.Config, lg *log.Logger) (platform.Window, error) {
 	if config.EnableMSAA {
 		glfw3.WindowHint(glfw3.Samples, 4)
 	}
-	window, err := glfw3.CreateWindow(config.InitialWindowSize[0], config.InitialWindowSize[1], "vice", nil, nil)
+	window, err := glfw3.CreateWindow(config.InitialWindowSize[0], config.InitialWindowSize[1], "vice testing", nil, nil)
 	if err != nil {
 		glfw3.Terminate()
 		return nil, fmt.Errorf("failed to create window: %w", err)

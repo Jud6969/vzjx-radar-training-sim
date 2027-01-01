@@ -134,7 +134,8 @@ func uiInit(r renderer.Renderer, p platform.Platform, config *Config, lg *log.Lo
 	// Do this asynchronously since it involves network traffic and may
 	// take some time (or may even time out, etc.)
 	ui.newReleaseDialogChan = make(chan *NewReleaseModalClient)
-	go checkForNewRelease(ui.newReleaseDialogChan, lg)
+	// Updates to vice's own releases don't apply to this build.
+	close(ui.newReleaseDialogChan)
 
 	if config.WhatsNewIndex < len(whatsNew) {
 		uiShowModalDialog(gui.NewModalDialog(&WhatsNewModalClient{config: config}, p), false)

@@ -45,7 +45,7 @@ func getLatestGitTag() string {
 // field; the final X.Y.Z uses one more than the highest beta number that
 // was ever tagged for X.Y.Z (or 1 if none were).
 func wixVersion(tag string) string {
-	re := regexp.MustCompile(`^v(\d+)\.(\d+)\.(\d+)(?:-beta(\d+))?$`)
+	re := regexp.MustCompile(`^v(\d+)\.(\d+)\.(\d+)(?:-(?:beta|test)(\d+))?$`)
 	m := re.FindStringSubmatch(tag)
 	if m == nil {
 		panic("unexpected tag format: " + tag)
@@ -135,69 +135,69 @@ func main() {
 
 const xmlTemplate = `<?xml version='1.0' encoding='utf-8'?>
 <Wix xmlns='http://schemas.microsoft.com/wix/2006/wi'>
-  <Product Name='Vice'
-	   Manufacturer='Matt Pharr'
+  <Product Name='Vice Testing'
+	   Manufacturer='vice testing (unofficial build)'
 	   Id='*'
-	   UpgradeCode='A10E3C66-BA55-406A-B4E2-586D7108D622'
+	   UpgradeCode='a652e991-c906-5c7d-b7b6-eae57fcaff64'
 	   Language='1033'
 	   Codepage='1252'
 	   Version='{{.Version}}'
 	   >
     <Package Id='*'
     	     Keywords='Installer'
-	     Description="Vice Installer"
-	     Manufacturer='Matt Pharr'
+	     Description="Vice Testing Installer"
+	     Manufacturer='vice testing (unofficial build)'
 	     InstallerVersion='100'
 	     Languages='1033'
 	     Compressed='yes'
 	     SummaryCodepage='1252'
 	     />
 
-    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A later version of Vice is already installed. Setup will now exit." />
+    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A later version of Vice Testing is already installed. Setup will now exit." />
 
     <MediaTemplate EmbedCab="yes" />
 
     <Directory Id="TARGETDIR" Name="SourceDir">
       <Directory Id="ProgramFilesFolder">
-        <Directory Id="INSTALLFOLDER" Name="Vice">
-          <Component Id="ViceExe" Guid='A10E3C66-BA55-406A-B4E2-586D7108D622'>
+        <Directory Id="INSTALLFOLDER" Name="Vice Testing">
+          <Component Id="ViceExe" Guid='50a1027e-0c61-59cc-851e-9796b28291b9'>
             <File KeyPath="yes" Name="Vice.exe" Source="Vice.exe"></File>
           </Component>
-          <Component Id="BackshopExe" Guid='5f6e7d8c-9b0a-4c1d-8e2f-3a4b5c6d7e8f'>
+          <Component Id="BackshopExe" Guid='80aa0901-c656-5210-99cd-2a44a3855890'>
             <File KeyPath="yes" Name="backshop.exe" Source="backshop.exe"></File>
           </Component>
-          <Component Id="Crc2viceExe" Guid='c1d2e3f4-a5b6-4789-9c0d-1e2f3a4b5c6d'>
+          <Component Id="Crc2viceExe" Guid='25e1c56e-034a-5db7-af12-89b0166f5f4d'>
             <File KeyPath="yes" Name="crc2vice.exe" Source="crc2vice.exe"></File>
           </Component>
-          <Component Id="Dat2viceExe" Guid='d2e3f4a5-b6c7-489a-9d0e-1f2a3b4c5d6e'>
+          <Component Id="Dat2viceExe" Guid='8712fffc-6e03-5cc6-9b00-c5184ca390d7'>
             <File KeyPath="yes" Name="dat2vice.exe" Source="dat2vice.exe"></File>
           </Component>
-          <Component Id="ViceserverExe" Guid='9b4f1a72-7c4e-4b5a-8e1d-3a8f7c6e5d4f'>
+          <Component Id="ViceserverExe" Guid='596b0d53-a071-5614-bcd6-7e6f59793385'>
             <File KeyPath="yes" Name="viceserver.exe" Source="viceserver.exe"></File>
           </Component>
-          <Component Id="SDLDLL" Guid='85535501-4016-47c4-9466-846df4cf49a5'>
+          <Component Id="SDLDLL" Guid='4ff1209f-3619-5081-8b6c-7f82bc7985f8'>
             <File KeyPath="yes" Source="windows/SDL2.dll"></File>
           </Component>
-          <Component Id="gccseh" Guid='68f22a6b-1710-4987-820c-b5cbad791dbe'>
+          <Component Id="gccseh" Guid='8e4339d7-52c2-5d11-adf8-911dc17e3987'>
             <File KeyPath="yes" Source="windows/libgcc_s_seh-1.dll"></File>
           </Component>
-          <Component Id="libstdcpp" Guid='a7080cc5-8ddf-45b9-bf09-466652cc8b06'>
+          <Component Id="libstdcpp" Guid='4e883a51-1e48-50f1-b893-fac6057091cc'>
             <File KeyPath="yes" Source="windows/libstdc++-6.dll"></File>
           </Component>
-          <Component Id="libwinpthread" Guid='b2c3d4e5-f6a7-4b89-0c1d-2e3f4a5b6c7d'>
+          <Component Id="libwinpthread" Guid='80d138c3-cfb1-5d10-ab9d-943acf52c2de'>
             <File KeyPath="yes" Source="windows/libwinpthread-1.dll"></File>
           </Component>
-          <Component Id="sherpaonnx" Guid='f3a1b2c4-d5e6-4f78-9a0b-1c2d3e4f5a6b'>
+          <Component Id="sherpaonnx" Guid='080a8d50-6451-52ae-8828-c0e4995a0613'>
             <File KeyPath="yes" Source="windows/sherpa-onnx-c-api.dll"></File>
           </Component>
-          <Component Id="onnxruntime" Guid='a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d'>
+          <Component Id="onnxruntime" Guid='297bbdc6-bded-580e-9b14-3f4d7d6bb97e'>
             <File KeyPath="yes" Source="windows/onnxruntime.dll"></File>
           </Component>
-          <Component Id="vulkanloader" Guid='790cb745-37f0-4b97-a35b-9eb715288b60'>
+          <Component Id="vulkanloader" Guid='82a55220-488e-5d6d-9319-e4479bd4e3e5'>
             <File KeyPath="yes" Source="windows/vulkan-1.dll"></File>
           </Component>
           <Directory Id="MyFontsFolder" Name="fonts">
-            <Component Id="FontsId" Guid="333b7858-8503-4310-b039-e1341613dada">
+            <Component Id="FontsId" Guid="fa11aac6-7b03-5a20-8e7d-8584f0091759">
 {{range .FontFiles}}                <File Id="{{.Id}}" Source="{{.Source}}" {{if .KeyPath}}KeyPath="yes" {{end}}/>
 {{end}}
             </Component>
@@ -205,20 +205,20 @@ const xmlTemplate = `<?xml version='1.0' encoding='utf-8'?>
         </Directory>
 
 	<Directory Id="ProgramMenuFolder">
-	  <Directory Id="ApplicationProgramsFolder" Name="Vice"/>
+	  <Directory Id="ApplicationProgramsFolder" Name="Vice Testing"/>
 	</Directory>
 
 	<Directory Id="DesktopFolder" Name="Desktop">
           <Component Id="ApplicationShortcutDesktop" Guid="*">
             <Shortcut Id="ApplicationDesktopShortcut"
-                      Name="Vice ATC"
+                      Name="Vice Testing"
                       Description="Vice ATC Simulator"
                       Target="[#Vice.exe]"
                       WorkingDirectory="INSTALLFOLDER"/>
             <RemoveFolder Id="DesktopFolder" On="uninstall"/>
             <RegistryValue
                 Root="HKCU"
-                Key="Software\Matt Pharr\Vice"
+                Key="Software\Vice Testing"
                 Name="installed"
                 Type="integer"
                 Value="1"
@@ -259,23 +259,23 @@ const xmlTemplate = `<?xml version='1.0' encoding='utf-8'?>
     <WixVariable Id="WixUIDialogBmp" Value="windows\dialog.bmp" />
 
     <DirectoryRef Id="ApplicationProgramsFolder">
-      <Component Id="ApplicationShortcut" Guid='93fae481-57c0-499a-84c2-517067428f13'>
+      <Component Id="ApplicationShortcut" Guid='aa6f3b61-9024-5fe5-a75a-36071a4dbdb8'>
         <Shortcut Id="ApplicationStartMenuShortcut"
-                  Name="Vice"
+                  Name="Vice Testing"
                   Description="ATC Simulator"
                   Target="[#Vice.exe]"
                   WorkingDirectory="INSTALLFOLDER"/>
         <RemoveFolder Id="ApplicationProgramsFolder" On="uninstall"/>
-        <RegistryValue Root="HKCU" Key="Software\Matt Pharr\Vice" Name="installed" Type="integer" Value="1" KeyPath="yes"/>
+        <RegistryValue Root="HKCU" Key="Software\Vice Testing" Name="installed" Type="integer" Value="1" KeyPath="yes"/>
       </Component>
-      <Component Id="BackshopShortcut" Guid='6a7b8c9d-0e1f-4a2b-9c3d-4e5f6a7b8c9d'>
+      <Component Id="BackshopShortcut" Guid='06c7269a-36af-53d5-b14d-f9363f1f148c'>
         <Shortcut Id="BackshopStartMenuShortcut"
-                  Name="Backshop"
+                  Name="Backshop Testing"
                   Description="vice facility engineering tool"
                   Target="[#backshop.exe]"
                   WorkingDirectory="INSTALLFOLDER"/>
         <RemoveFolder Id="BackshopProgramsFolder" Directory="ApplicationProgramsFolder" On="uninstall"/>
-        <RegistryValue Root="HKCU" Key="Software\Matt Pharr\Vice" Name="backshop" Type="integer" Value="1" KeyPath="yes"/>
+        <RegistryValue Root="HKCU" Key="Software\Vice Testing" Name="backshop" Type="integer" Value="1" KeyPath="yes"/>
       </Component>
     </DirectoryRef>
 

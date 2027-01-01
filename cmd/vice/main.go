@@ -643,7 +643,7 @@ func runGUI(config *Config, configErr error, lg *log.Logger) error {
 	ttsErrorShown := false
 
 	for {
-		plat.SetWindowTitle("vice: " + controlClient.Status())
+		plat.SetWindowTitle("vice testing: " + controlClient.Status())
 
 		if controlClient == nil {
 			SetDiscordStatus(DiscordStatus{Start: mgr.ConnectionStartTime()}, config, lg)
@@ -746,6 +746,7 @@ func runGUI(config *Config, configErr error, lg *log.Logger) error {
 			saveSim := mgr.ClientIsLocal() && fuzzController == nil // Don't save fuzz sims
 			config.SaveAtExit(plat, controlClient, saveSim, lg)
 			mgr.Disconnect()
+			mgr.StopHosting()
 			break
 		}
 	}

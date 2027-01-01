@@ -5,6 +5,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -316,8 +317,8 @@ type newSimType int32
 func (n newSimType) String() string {
 	return []string{
 		"Create a local sim",
-		"Create a sim on the public vice server",
-		"Join a sim on the public vice server"}[n]
+		"Create a sim on the shared vice server",
+		"Join a sim on the shared vice server"}[n]
 }
 
 const (
@@ -663,7 +664,12 @@ func (c *NewSimConfiguration) Start(config *Config) error {
 			c.joinRequest.SelectedTCPs = tcps
 		}
 		c.joinRequest.Initials = config.ControllerInitials
-		if err := c.mgr.ConnectToSim(c.joinRequest, config.ControllerInitials, c.selectedServer, c.lg); err != nil {
+		// The server may have gone, or come back, since it was selected.
+		srv := c.mgr.RemoteServer
+		if srv == nil {
+			return errors.New("The shared server has closed")
+		}
+		if err := c.mgr.ConnectToSim(c.joinRequest, config.ControllerInitials, srv, c.lg); err != nil {
 			c.lg.Errorf("ConnectToSim failed: %v", err)
 			return err
 		}
@@ -672,7 +678,16 @@ func (c *NewSimConfiguration) Start(config *Config) error {
 		c.NewSimRequest.LaunchConfig = c.ScenarioSpec.LaunchConfig
 		c.NewSimRequest.Initials = config.ControllerInitials
 		c.NewSimRequest.PilotDelays = config.pilotDelays()
-		if err := c.mgr.CreateNewSim(c.NewSimRequest, config.ControllerInitials, c.selectedServer, c.lg); err != nil {
+		srv := c.mgr.LocalServer
+		if c.newSimType == NewSimCreateRemote {
+			// This starts hosting if nobody is yet.
+			var err error
+			if srv, err = c.mgr.SharedServer(c.lg); err != nil {
+				c.lg.Errorf("SharedServer failed: %v", err)
+				return err
+			}
+		}
+		if err := c.mgr.CreateNewSim(c.NewSimRequest, config.ControllerInitials, srv, c.lg); err != nil {
 			c.lg.Errorf("CreateNewSim failed: %v", err)
 			return err
 		}

@@ -35,7 +35,7 @@ var (
 	logLevel         = flag.String("loglevel", "info", "logging `level`: debug, info, warn, error")
 	logDir           = flag.String("logdir", "", "log file `directory`")
 	serverPort       = flag.Int("port", server.ViceServerPort, "`port` to listen on")
-	serverAddress    = flag.String("server", net.JoinHostPort(server.ViceServerAddress, strconv.Itoa(server.ViceServerPort)), "IP `address` of vice multi-controller server")
+	serverAddress    = flag.String("server", server.ViceWeatherAddress, "IP `address` of the vice server to get weather from")
 	overlayDir       = flag.String("overlay", "", "`directory` of resource files that replace or add to the built-in ones")
 	navLogEnabled    = flag.Bool("navlog", false, "enable navigation logging")
 	navLogCategories = flag.String("navlog-categories", "all", "navigation log `categories`")

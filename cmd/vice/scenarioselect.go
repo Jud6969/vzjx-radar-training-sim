@@ -152,8 +152,10 @@ func (c *NewSimConfiguration) DrawScenarioSelectionUI(p platform.Platform, confi
 
 	tableScale := util.Select(runtime.GOOS == "windows", p.DPIScale(), float32(1))
 	var runningSims map[string]*server.RunningSim
-	if c.mgr.RemoteServer != nil {
-		runningSims = c.mgr.RemoteServer.GetRunningSims()
+	if c.mgr.CanCreateShared() {
+		if c.mgr.RemoteServer != nil {
+			runningSims = c.mgr.RemoteServer.GetRunningSims()
+		}
 
 		if imgui.BeginTableV("server", 2, 0, imgui.Vec2{tableScale * 500, 0}, 0.) {
 			imgui.TableNextRow()
@@ -197,9 +199,10 @@ func (c *NewSimConfiguration) DrawScenarioSelectionUI(p platform.Platform, confi
 		}
 	} else {
 		imgui.PushStyleColorVec4(imgui.ColText, imgui.Vec4{1, .5, .5, 1})
-		imgui.Text("Unable to connect to the vice server; only local scenarios are available.")
+		imgui.Text("Nobody is hosting the shared vice server; only local scenarios are available.")
 		imgui.PopStyleColor()
 		c.newSimType = NewSimCreateLocal
+		c.selectedServer = c.mgr.LocalServer
 	}
 	imgui.Separator()
 
