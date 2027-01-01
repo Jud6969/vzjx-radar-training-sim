@@ -151,22 +151,13 @@ jobs:
         .\build.bat --icons --release
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-    - name: Create installer
-      shell: bash
-      run: |
-        export PATH="$PATH:/c/Program Files (x86)/WiX Toolset v3.14/bin"
-        go run windows/makeinstaller.go > installer.wxs
-        candle.exe installer.wxs
-        light.exe -ext WixUIExtension installer.wixobj
-        mv installer.msi "ViceTesting-$GITHUB_REF_NAME-installer.msi"
-
-    # The GPL requires that whoever gets the installer can get its source: this
+    # The installer carries its own source code, as the GPL requires: this
     # repo at this tag and the submodules. The data files that git lfs tracks
     # are left as pointers; they are unmodified and in vice's public repo.
     - name: Pack the source code
       shell: bash
       run: |
-        name="ViceTesting-$GITHUB_REF_NAME-source"
+        name=ViceTesting-source
         mkdir -p "$RUNNER_TEMP/src/$name"
         export GIT_LFS_SKIP_SMUDGE=1
         git archive HEAD | tar -x -C "$RUNNER_TEMP/src/$name"
@@ -178,10 +169,19 @@ jobs:
         (cd "$RUNNER_TEMP/src" && 7z a -bso0 "$name.zip" "$name")
         mv "$RUNNER_TEMP/src/$name.zip" .
 
+    - name: Create installer
+      shell: bash
+      run: |
+        export PATH="$PATH:/c/Program Files (x86)/WiX Toolset v3.14/bin"
+        go run windows/makeinstaller.go > installer.wxs
+        candle.exe installer.wxs
+        light.exe -ext WixUIExtension installer.wixobj
+        mv installer.msi "ViceTesting-$GITHUB_REF_NAME-installer.msi"
+
     - name: Publish to the private releases page
       shell: bash
       env:
         GH_TOKEN: ${{ github.token }}
       run: |
-        gh release create "$GITHUB_REF_NAME" ViceTesting-*.msi ViceTesting-*-source.zip --title "vice testing $GITHUB_REF_NAME" \
-          --notes "Experimental, unofficial, modified version of vice by Matt Pharr and the vice contributors (https://github.com/mmp/vice). Licensed under GPL-3.0, no warranty; see NOTICE.txt and LICENSE.txt. If you share the installer, share the source zip with it. Everyone in a session needs this same version."
+        gh release create "$GITHUB_REF_NAME" ViceTesting-*.msi --title "vice testing $GITHUB_REF_NAME" \
+          --notes "Experimental, unofficial, modified version of vice by Matt Pharr and the vice contributors (https://github.com/mmp/vice). Licensed under GPL-3.0, no warranty; see NOTICE.txt and LICENSE.txt. The source code is an option in the installer. Everyone in a session needs this same version."

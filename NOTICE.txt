@@ -20,6 +20,6 @@ vice. You may use, study, share and change it under those terms. It comes with
 NO WARRANTY, to the extent the law permits. CREDITS.txt lists the other
 software and data that vice builds on.
 
-Source code: each installer has a matching ViceTesting-<version>-source.zip,
-which is published with it. If you were given the installer without it, ask
-whoever gave it to you; they have to provide it.
+Source code: the installer contains the source code of this version. To get it,
+run the installer, tick "Source code", and look for ViceTesting-source.zip in
+the installation folder.

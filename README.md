@@ -4,7 +4,7 @@
 
 All of it, including the changes, is under vice's license, the GNU General Public License v3.0 (`LICENSE.txt`), with no warranty. `NOTICE.txt` states the changes and `CREDITS.txt` holds vice's credits.
 
-**If you give someone the installer, give them the matching source zip from the same release too.** The GPL requires it, and they may share and change both.
+The installer carries its own source code, which the GPL requires. It is off by default: tick "Source code" while installing to get it as a zip file. Anyone who has the installer may share and change both.
 
 ## What is different
 
