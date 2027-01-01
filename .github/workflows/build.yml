@@ -67,6 +67,35 @@ jobs:
           echo "::error::Changed or unpublished resource files:"; head -50 missing.txt; exit 1
         fi
 
+    # The installer carries its own source code, as the GPL requires: this
+    # repo at this tag and the submodules. The data files that git lfs tracks
+    # are left as pointers; they are unmodified and in vice's public repo.
+    # This is done here because Windows can't unpack the symlinks in them.
+    - name: Pack the source code
+      run: |
+        git submodule update --init --depth 1
+        export GIT_LFS_SKIP_SMUDGE=1
+        src="$RUNNER_TEMP/src/ViceTesting-source"
+        mkdir -p "$src"
+        git -c filter.lfs.smudge= -c filter.lfs.process= -c filter.lfs.required=false archive HEAD | tar -x -C "$src"
+        for m in whisper.cpp sherpa-onnx; do
+          git -C $m archive HEAD | tar -x -C "$src/$m"
+        done
+        test -f "$src/LICENSE.txt"
+        test -f "$src/hosting/hosting.go"
+        test -f "$src/whisper.cpp/LICENSE"
+        test -f "$src/sherpa-onnx/LICENSE"
+        (cd "$RUNNER_TEMP/src" && zip -qry ViceTesting-source.zip ViceTesting-source)
+        mv "$RUNNER_TEMP/src/ViceTesting-source.zip" .
+        ls -l ViceTesting-source.zip
+
+    - uses: actions/upload-artifact@v7
+      with:
+        name: source
+        path: ViceTesting-source.zip
+        retention-days: 1
+        compression-level: 0
+
     - uses: actions/upload-artifact@v7
       with:
         name: manifest-json
@@ -151,23 +180,9 @@ jobs:
         .\build.bat --icons --release
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-    # The installer carries its own source code, as the GPL requires: this
-    # repo at this tag and the submodules. The data files that git lfs tracks
-    # are left as pointers; they are unmodified and in vice's public repo.
-    - name: Pack the source code
-      shell: bash
-      run: |
-        name=ViceTesting-source
-        mkdir -p "$RUNNER_TEMP/src/$name"
-        export GIT_LFS_SKIP_SMUDGE=1
-        git archive HEAD | tar -x -C "$RUNNER_TEMP/src/$name"
-        for m in whisper.cpp sherpa-onnx; do
-          git -C $m archive HEAD | tar -x -C "$RUNNER_TEMP/src/$name/$m"
-        done
-        test -f "$RUNNER_TEMP/src/$name/LICENSE.txt" -a -f "$RUNNER_TEMP/src/$name/hosting/hosting.go" \
-          -a -f "$RUNNER_TEMP/src/$name/whisper.cpp/LICENSE"
-        (cd "$RUNNER_TEMP/src" && 7z a -bso0 "$name.zip" "$name")
-        mv "$RUNNER_TEMP/src/$name.zip" .
+    - uses: actions/download-artifact@v8
+      with:
+        name: source
 
     - name: Create installer
       shell: bash
