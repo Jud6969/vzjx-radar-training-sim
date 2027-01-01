@@ -8,7 +8,6 @@ import (
 	"fmt"
 
 	"github.com/mmp/vice/gui"
-	"github.com/mmp/vice/log"
 	"github.com/mmp/vice/platform"
 	"github.com/mmp/vice/util"
 
