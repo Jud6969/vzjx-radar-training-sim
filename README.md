@@ -1,6 +1,6 @@
 <p align="center"><img src="cmd/vice/icons/vzjx/zjx-logo.png" alt="Jacksonville ARTCC logo" width="200"></p>
 
-# vZJX Radar Training Sim (vice)
+# vZJX Radar Training Sim (vice) --- TESTING NOT COMPLETE
 
 A radar training simulator for the Virtual Jacksonville ARTCC (vZJX) on VATSIM, based on vice.
 
