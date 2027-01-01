@@ -237,6 +237,7 @@ const xmlTemplate = `<?xml version='1.0' encoding='utf-8'?>
       <DialogRef Id="FilesInUse" />
       <DialogRef Id="FatalError" />
       <DialogRef Id="UserExit" />
+      <DialogRef Id="WelcomeDlg" />
 
       <!-- Welcome, then straight to installing: there is nothing to choose. -->
       <Publish Dialog="ExitDialog" Control="Finish" Event="EndDialog" Value="Return" Order="999">1</Publish>
