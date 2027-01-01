@@ -196,6 +196,11 @@ const xmlTemplate = `<?xml version='1.0' encoding='utf-8'?>
           <Component Id="vulkanloader" Guid='82a55220-488e-5d6d-9319-e4479bd4e3e5'>
             <File KeyPath="yes" Source="windows/vulkan-1.dll"></File>
           </Component>
+          <Component Id="LegalNotices" Guid='3c9f4a51-6f0e-4f3b-9d27-7b1c52e8a640'>
+            <File KeyPath="yes" Source="NOTICE.txt"></File>
+            <File Source="LICENSE.txt"></File>
+            <File Source="CREDITS.txt"></File>
+          </Component>
           <Directory Id="MyFontsFolder" Name="fonts">
             <Component Id="FontsId" Guid="fa11aac6-7b03-5a20-8e7d-8584f0091759">
 {{range .FontFiles}}                <File Id="{{.Id}}" Source="{{.Source}}" {{if .KeyPath}}KeyPath="yes" {{end}}/>
@@ -293,6 +298,7 @@ const xmlTemplate = `<?xml version='1.0' encoding='utf-8'?>
       <ComponentRef Id="onnxruntime" />
       <ComponentRef Id="vulkanloader" />
       <ComponentRef Id="FontsId" />
+      <ComponentRef Id="LegalNotices" />
       <ComponentRef Id="ApplicationShortcut" />
       <ComponentRef Id="ApplicationShortcutDesktop" />
     </Feature>

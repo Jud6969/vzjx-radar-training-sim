@@ -1,0 +1,25 @@
+vice testing
+============
+
+This is a modified version of vice, an ATC simulator.
+
+  Original work:  vice, https://github.com/mmp/vice
+                  Copyright (c) Matt Pharr and the vice contributors
+  Modified by:    Jud6969, since 2027-01-01
+  Based on:       vice commit bafb2c7ba0d7844fc6da1a296336c705dffb0f6b
+
+It is experimental and unofficial. The authors of vice didn't make or endorse
+it and don't support it. Jud6969 claims nothing in it as their original work.
+
+Changes: multi-controller sims run on the host's PC and are reached through a
+relay server; it installs next to vice, under its own name and with its own
+settings folder; and it doesn't offer vice's official updates.
+
+License: GNU General Public License, version 3 (LICENSE.txt), the same as
+vice. You may use, study, share and change it under those terms. It comes with
+NO WARRANTY, to the extent the law permits. CREDITS.txt lists the other
+software and data that vice builds on.
+
+Source code: each installer has a matching ViceTesting-<version>-source.zip,
+which is published with it. If you were given the installer without it, ask
+whoever gave it to you; they have to provide it.

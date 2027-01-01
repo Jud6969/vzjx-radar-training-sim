@@ -1,6 +1,10 @@
 # vice testing
 
-**This is an experimental repo.** It is a copy of [vice](https://github.com/mmp/vice), the ATC simulator by Matt Pharr and its contributors. I claim nothing here as my original work. vice's license (GPL-3.0, `LICENSE.txt`) and credits (`CREDITS.txt`) apply. It isn't an official vice build, so don't report its problems to vice.
+**This is an experimental repo.** It is a modified version of [vice](https://github.com/mmp/vice), the ATC simulator by Matt Pharr and the vice contributors, changed by Jud6969 since 2027-01-01. I claim nothing here as my original work. It isn't an official vice build, so don't report its problems to vice.
+
+All of it, including the changes, is under vice's license, the GNU General Public License v3.0 (`LICENSE.txt`), with no warranty. `NOTICE.txt` states the changes and `CREDITS.txt` holds vice's credits.
+
+**If you give someone the installer, give them the matching source zip from the same release too.** The GPL requires it, and they may share and change both.
 
 ## What is different
 
