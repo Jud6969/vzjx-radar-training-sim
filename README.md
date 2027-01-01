@@ -1,4 +1,4 @@
-<img width="215" height="39" alt="zjx_wide" src="https://github.com/user-attachments/assets/0cadbefe-90a0-4d18-ba00-856ce353b1c6" />
+<p align="center"><img src="cmd/vice/icons/vzjx/zjx-logo.png" alt="Jacksonville ARTCC logo" width="200"></p>
 
 # vZJX Radar Training Sim (vice)
 
