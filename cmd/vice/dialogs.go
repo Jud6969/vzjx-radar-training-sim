@@ -105,14 +105,12 @@ func (c *ScenarioSelectionModalClient) Opening() {
 }
 
 func (c *ScenarioSelectionModalClient) Buttons() []gui.DialogButton {
-	var b []gui.DialogButton
+	b := []gui.DialogButton{{Text: "Log out", Action: func() bool {
+		leaveSession("Log out?", &ui.logOut, c.mgr.Connected(), c.platform)
+		return true
+	}}}
 	if c.allowCancel {
 		b = append(b, gui.DialogButton{Text: "Cancel"})
-	} else {
-		b = append(b, gui.DialogButton{Text: "Quit", Action: func() bool {
-			ui.quit = true
-			return true
-		}})
 	}
 
 	next := gui.DialogButton{
@@ -143,6 +141,8 @@ func (c *ScenarioSelectionModalClient) Buttons() []gui.DialogButton {
 }
 
 func (c *ScenarioSelectionModalClient) Draw() int {
+	imgui.Text(loggedInAs())
+	imgui.Separator()
 	if enter := c.simConfig.DrawScenarioSelectionUI(c.platform, c.config); enter {
 		return 1
 	}

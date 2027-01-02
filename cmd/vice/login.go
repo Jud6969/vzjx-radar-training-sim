@@ -13,6 +13,8 @@ import (
 	"github.com/mmp/vice/hosting"
 	"github.com/mmp/vice/log"
 	"github.com/mmp/vice/platform"
+	"github.com/mmp/vice/renderer"
+	"github.com/mmp/vice/util"
 
 	"github.com/AllenDang/cimgui-go/imgui"
 	"github.com/pkg/browser"
@@ -20,16 +22,45 @@ import (
 
 // logIn shows the login window until the user has logged in to VATSIM with an
 // account that may use the program, and returns what they may do. It returns
-// nil if they quit instead.
-func logIn(relayAddress string, p platform.Platform, lg *log.Logger) *hosting.Pass {
-	c := &LoginModalClient{relayAddress: relayAddress, lg: lg, cancel: func() {}}
+// nil if they quit instead. With otherAccount, VATSIM asks which account to use
+// even if the browser is logged in there.
+func logIn(relayAddress string, otherAccount bool, p platform.Platform, r renderer.Renderer,
+	lg *log.Logger) *hosting.Pass {
+	c := &LoginModalClient{relayAddress: relayAddress, otherAccount: otherAccount, lg: lg, cancel: func() {}}
 	d := gui.NewModalDialog(c, p)
-	gui.RunDialogEventLoop(p, ui.font, d, func() bool { return d.Closed() || p.ShouldStop() })
+	gui.RunDialogEventLoop(p, ui.font, d, func() bool {
+		// Clear what was there before, such as the radar after logging out.
+		cb := renderer.GetCommandBuffer(lg)
+		defer renderer.ReturnCommandBuffer(cb)
+		cb.ClearRGB(renderer.RGB{})
+		r.RenderCommandBuffer(cb)
+		return d.Closed() || p.ShouldStop()
+	})
 	c.cancel()
 	if !d.Closed() {
 		return nil
 	}
 	return c.pass
+}
+
+// loggedInAs describes the user who is logged in.
+func loggedInAs() string {
+	return "Logged in as " + ui.user.Name + " (" + ui.user.ID + ")" +
+		util.Select(ui.user.Staff, ", Training Staff", "")
+}
+
+// leaveSession sets flag, which is ui.quit or ui.logOut, after asking the user
+// if that is the end of a session that matters.
+func leaveSession(title string, flag *bool, ask bool, p platform.Platform) {
+	if !ask {
+		*flag = true
+		return
+	}
+	uiShowModalDialog(gui.NewModalDialog(&YesOrNoModalClient{
+		title: title,
+		query: "This closes the session you are in. If you are hosting it, it ends for everyone.",
+		ok:    func() { *flag = true },
+	}, p), true)
 }
 
 type loginState int
@@ -51,6 +82,7 @@ type loginResult struct {
 // LoginModalClient is the login window.
 type LoginModalClient struct {
 	relayAddress string
+	otherAccount bool
 	lg           *log.Logger
 	state        loginState
 	err          error // for loginNeeded, loginRefused, and loginFailed; may be nil
@@ -126,7 +158,7 @@ func (l *LoginModalClient) Buttons() []gui.DialogButton {
 	}
 	switch l.state {
 	case loginNeeded:
-		return []gui.DialogButton{quit, again("Log in with VATSIM", func() { l.logIn(false) })}
+		return []gui.DialogButton{quit, again("Log in with VATSIM", func() { l.logIn(l.otherAccount) })}
 	case loginInBrowser:
 		return []gui.DialogButton{quit, again("Cancel", func() {
 			l.cancel()

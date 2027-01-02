@@ -99,6 +99,9 @@ func loadLogin() *savedLogin {
 	return &l
 }
 
+// LogOut forgets the user's login on this PC.
+func LogOut() { forgetLogin() }
+
 func forgetLogin() {
 	if path, err := loginFile(); err == nil {
 		os.Remove(path)

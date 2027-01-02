@@ -26,6 +26,7 @@ import (
 	"github.com/mmp/vice/aviation/db"
 	"github.com/mmp/vice/client"
 	"github.com/mmp/vice/gui"
+	"github.com/mmp/vice/hosting"
 	"github.com/mmp/vice/log"
 	"github.com/mmp/vice/nav"
 	"github.com/mmp/vice/platform"
@@ -576,19 +577,28 @@ func runGUI(config *Config, configErr error, lg *log.Logger) error {
 	}
 	warnUnreadOverlayFiles(plat, lg)
 
-	pass := logIn(*serverAddress, plat, lg)
-	if pass == nil {
-		return nil // quit
+	// start has the user log in and then restores the previously-saved
+	// simulation if available. It returns false if they quit instead.
+	start := func(otherAccount bool) bool {
+		plat.SetWindowTitle("vZJX Radar Training Sim")
+		pass := logIn(*serverAddress, otherAccount, plat, render, lg)
+		if pass == nil {
+			return false
+		}
+		ui.user = pass.User
+		mgr.SetMayStartSessions(pass.MayStartSessions())
+
+		if c, arp := loadSavedSim(mgr, config, plat, lg); c != nil {
+			controlClient = c
+			activeRadarScope = arp
+		}
+		return true
 	}
-	mgr.SetMayStartSessions(pass.MayStartSessions())
+	if !start(false) {
+		return nil
+	}
 
 	startBackgroundModelLoading(config, plat, lg)
-
-	// Restore previously-saved simulation if available.
-	if c, arp := loadSavedSim(mgr, config, plat, lg); c != nil {
-		controlClient = c
-		activeRadarScope = arp
-	}
 
 	if *starsRandoms {
 		var err error
@@ -683,6 +693,27 @@ func runGUI(config *Config, configErr error, lg *log.Logger) error {
 				frameCount, elapsed.Seconds(), float64(frameCount)/elapsed.Seconds())
 			mgr.Disconnect()
 			break
+		}
+
+		if ui.logOut {
+			// As when quitting and starting again, but without the login.
+			ui.logOut = false
+			if controlClient != nil {
+				controlClient.StopStreamingSTT(lg)
+			}
+			config.SaveAtExit(plat, controlClient, mgr.ClientIsLocal() && fuzzController == nil, lg)
+			mgr.Disconnect()
+			mgr.StopHosting()
+			hosting.LogOut()
+			activeModalDialogs = nil
+
+			if !start(true) {
+				break
+			}
+			if !mgr.Connected() {
+				uiShowConnectDialog(mgr, false, config, plat, lg)
+			}
+			continue
 		}
 
 		// Without a sim, the dialog for choosing one is always up.

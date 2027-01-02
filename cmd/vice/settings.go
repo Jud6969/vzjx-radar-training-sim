@@ -49,6 +49,14 @@ func uiDrawSettingsWindow(c *client.ControlClient, config *Config, activeRadarSc
 	imgui.BeginV("Settings", &ui.showSettings, imgui.WindowFlagsAlwaysAutoResize)
 	drawPinButton("Settings", config.UnpinnedWindows, p)
 
+	imgui.AlignTextToFramePadding()
+	imgui.Text(loggedInAs())
+	imgui.SameLine()
+	if imgui.Button("Log out") {
+		leaveSession("Log out?", &ui.logOut, true, p)
+	}
+	imgui.Separator()
+
 	if imgui.SliderFloatV("Simulation speed", &c.State.SimRate, 1, 20, "%.1f", 0) {
 		c.SetSimRate(c.State.SimRate)
 	}

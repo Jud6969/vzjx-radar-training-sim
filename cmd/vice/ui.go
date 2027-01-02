@@ -14,6 +14,7 @@ import (
 
 	"github.com/mmp/vice/client"
 	"github.com/mmp/vice/gui"
+	"github.com/mmp/vice/hosting"
 	"github.com/mmp/vice/log"
 	"github.com/mmp/vice/platform"
 	"github.com/mmp/vice/platform/audio"
@@ -36,7 +37,9 @@ var (
 		menuBarHeight float32
 
 		showAboutDialog bool
-		quit            bool // the user chose to quit in a dialog
+		quit            bool // the user chose to quit
+		logOut          bool // the user chose to log out
+		user            hosting.User
 
 		iconTextureID uint32
 
@@ -278,9 +281,9 @@ func uiDraw(mgr *client.ConnectionManager, config *Config, p platform.Platform, 
 		// Handle PTT key for STT recording
 		uiHandlePTTKey(p, controlClient, config, lg)
 
-		// Position for right-side icons: info, discord, full screen toggle,
+		// Position for right-side icons: info, discord, full screen toggle, quit,
 		// and optionally a microphone icon during PTT recording/garbling.
-		// The 3 buttons are always at the same fixed position so they don't
+		// The 4 buttons are always at the same fixed position so they don't
 		// shift when the microphone icon appears/disappears.
 		iconWidth := imgui.CalcTextSize(gui.Icons.InfoCircle).X
 		style := imgui.CurrentStyle()
@@ -288,10 +291,11 @@ func uiDraw(mgr *client.ConnectionManager, config *Config, p platform.Platform, 
 		itemSpacingX := style.ItemSpacing().X
 		buttonWidth := iconWidth + 2*framePaddingX
 		displaySize := imgui.CurrentIO().DisplaySize()
-		buttonsX := displaySize.X - 3*buttonWidth - 2*itemSpacingX - itemSpacingX
+		quitWidth := imgui.CalcTextSize("Quit").X + 2*framePaddingX
+		buttonsX := displaySize.X - 3*buttonWidth - quitWidth - 3*itemSpacingX - itemSpacingX
 
 		// Show microphone icon while recording (red) or garbling (yellow),
-		// positioned to the left of the 3 fixed buttons.
+		// positioned to the left of the 4 fixed buttons.
 		if ui.pttRecording || ui.pttGarbling {
 			// red for recording, yellow for garbling
 			micColor := util.Select(ui.pttGarbling, imgui.Vec4{1, 1, 0, 1}, imgui.Vec4{1, 0, 0, 1})
@@ -324,6 +328,10 @@ func uiDraw(mgr *client.ConnectionManager, config *Config, p platform.Platform, 
 		}
 		if imgui.IsItemHovered() {
 			imgui.SetTooltip(util.Select(p.IsFullScreen(), "Exit", "Enter") + " full-screen mode")
+		}
+
+		if imgui.Button("Quit") {
+			leaveSession("Quit?", &ui.quit, mgr.Connected() && !mgr.ClientIsLocal(), p)
 		}
 
 		imgui.PopStyleColor()
