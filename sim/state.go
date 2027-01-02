@@ -125,6 +125,9 @@ type StaticState struct {
 	TFRs []av.TFR
 
 	HandoffIDs []HandoffID
+
+	// Ground is nil unless the scenario is worked from the tower.
+	Ground *GroundConfig
 }
 
 // DerivedState collects state used on the client-side that is derived from Sim state that is not
@@ -142,6 +145,10 @@ type DerivedState struct {
 	// launches are automatic.
 	DepartureLaunchSlots []DepartureLaunchSlot
 	InboundLaunchSlots   []InboundLaunchSlot
+
+	// GroundTracks has the aircraft on the surface of a ground scenario's
+	// airport, sorted by callsign.
+	GroundTracks []GroundTrack
 }
 
 type ReleaseDeparture struct {
@@ -185,6 +192,7 @@ func makeDerivedState(s *Sim) DerivedState {
 		}
 	}
 	ds.DepartureLaunchSlots, ds.InboundLaunchSlots = s.currentLaunchSlots()
+	ds.GroundTracks = s.makeGroundTracks()
 
 	// Build ReleaseDepartures from STARSComputer.HoldForRelease
 	for _, ac := range s.STARSComputer.HoldForRelease {
@@ -399,6 +407,8 @@ func MakeStaticState(config NewSimConfiguration) StaticState {
 		TFRs: config.TFRs,
 
 		HandoffIDs: config.HandoffIDs,
+
+		Ground: config.Ground,
 	}
 
 	if len(config.ControllerAirspace) > 0 {

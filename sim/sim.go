@@ -100,6 +100,10 @@ type Sim struct {
 	PatternState   map[av.ICAOAirportCode]*PatternState
 	NextVFFRequest Time
 
+	// GroundAircraft holds the aircraft on the surface of a ground
+	// scenario's airport; the flight of each is in Aircraft, too.
+	GroundAircraft map[av.ADSBCallsign]*GroundAircraft
+
 	Handoffs map[ACID]Handoff
 
 	PrivilegedTCWs map[TCW]bool // TCWs with elevated privileges (can control any aircraft)
@@ -277,6 +281,8 @@ type NewSimConfiguration struct {
 	LaunchConfig       LaunchConfig
 	Fixes              map[string]math.Point2LL
 	VFRReportingPoints []av.VFRReportingPoint
+	// Ground is nil unless the scenario is worked from the tower.
+	Ground *GroundConfig
 
 	ControlPositions        map[TCP]*av.Controller
 	ControllerAirspace      map[TCP][]string

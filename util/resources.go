@@ -25,7 +25,8 @@ var resourcesOnce sync.Once
 
 func InitResources() {
 	resourcesOnce.Do(func() {
-		resourcesFS = initResourcesFS()
+		fsys := withOwnResources(*initResourcesFS())
+		resourcesFS = &fsys
 	})
 }
 

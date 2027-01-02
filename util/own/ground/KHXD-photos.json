@@ -1,0 +1,5 @@
+[
+    {"File": "ground/KHXD-far.jpg", "West": -80.7753181, "South": 32.1585685, "East": -80.6196819, "North": 32.2902315},
+    {"File": "ground/KHXD-mid.jpg", "West": -80.7169545, "South": 32.2079421, "East": -80.6780455, "North": 32.2408579},
+    {"File": "ground/KHXD-near.jpg", "West": -80.7072273, "South": 32.2161711, "East": -80.6877727, "North": 32.2326289}
+]

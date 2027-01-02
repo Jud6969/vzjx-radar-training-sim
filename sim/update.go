@@ -417,6 +417,7 @@ func (s *Sim) updateState() {
 		s.admitHoldingArrivals()
 		s.updateHoldingStacks()
 		s.spawnAircraft()
+		s.updateGround()
 
 		s.STARSComputer.Update(s)
 

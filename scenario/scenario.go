@@ -68,6 +68,9 @@ type Scenario struct {
 	DefaultMapGroup string   `json:"default_map_group"`
 	VFRRateScale    *float32 `json:"vfr_rate_scale"`
 	VFFRequestRate  *int32   `json:"flight_following_request_rate,omitempty"`
+
+	// Ground makes the scenario one that is worked from the tower.
+	Ground *sim.GroundConfig `json:"ground,omitempty"`
 }
 
 // center is where the scenario's radar display is centered: the scenario's own
@@ -189,6 +192,7 @@ func (sg *Group) NewSimConfiguration(scenarioName string, lc sim.LaunchConfig) (
 		ConfigurationId:            sc.ConfigurationString,
 		HandoffIDs:                 sg.FacilityConfig.HandoffIDs,
 		ERAMCoordination:           sg.ERAMCoordination,
+		Ground:                     sc.Ground,
 	}
 
 	pruneAirportFilters(&nsc.FacilityAdaptation, util.SortedMapKeys(sg.Airports),

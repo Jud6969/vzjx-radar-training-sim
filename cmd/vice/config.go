@@ -15,6 +15,7 @@ import (
 	"runtime"
 	"strings"
 
+	"github.com/mmp/vice/aviation/db"
 	"github.com/mmp/vice/client"
 	"github.com/mmp/vice/eram"
 	"github.com/mmp/vice/log"
@@ -26,6 +27,7 @@ import (
 	"github.com/mmp/vice/sim"
 	"github.com/mmp/vice/speech/tts"
 	"github.com/mmp/vice/stars"
+	"github.com/mmp/vice/tower"
 
 	"github.com/AllenDang/cimgui-go/imgui"
 	"github.com/klauspost/compress/zstd"
@@ -51,6 +53,7 @@ type Config struct {
 	// read.
 	STARSScope        *stars.Scope       `json:"STARSPane"`
 	ERAMScope         *eram.Scope        `json:"ERAMPane"`
+	TowerScope        *tower.Scope
 	MessagesWindow    *MessagesWindow    `json:"MessagesPane"`
 	FlightStripWindow *FlightStripWindow `json:"FlightStripPane"`
 
@@ -291,9 +294,13 @@ func (c *Config) SaveAtExit(platform platform.Platform, client *client.ControlCl
 	}
 }
 
-// ActiveRadarScope returns the STARS or ERAM scope based on the sim type.
-func (c *Config) ActiveRadarScope(isSTARSSim bool) scope.Scope {
-	if isSTARSSim {
+// ActiveScope returns the scope that the client's sim is worked from: the
+// tower view for a ground scenario and STARS or ERAM for the others.
+func (c *Config) ActiveScope(cc *client.ControlClient) scope.Scope {
+	if cc.State.Ground != nil {
+		return c.TowerScope
+	}
+	if db.DB.IsTRACON(cc.State.Facility) || db.DB.IsATCT(cc.State.Facility) {
 		return c.STARSScope
 	}
 	return c.ERAMScope
@@ -330,6 +337,7 @@ func getDefaultConfig() *Config {
 		UserPTTKey:            imgui.KeySemicolon,
 		STARSScope:            stars.NewScope(),
 		ERAMScope:             eram.NewScope(),
+		TowerScope:            tower.NewScope(),
 		MessagesWindow:        NewMessagesWindow(),
 		FlightStripWindow:     NewFlightStripWindow(),
 		ShowMessages:          true,
@@ -396,6 +404,9 @@ func LoadOrMakeDefaultConfig(lg *log.Logger) (config *Config, configErr error) {
 	if config.ERAMScope == nil {
 		config.ERAMScope = eram.NewScope()
 	}
+	if config.TowerScope == nil {
+		config.TowerScope = tower.NewScope()
+	}
 	if config.MessagesWindow == nil {
 		config.MessagesWindow = NewMessagesWindow()
 	}
@@ -434,6 +445,7 @@ func (c *Config) Activate(r renderer.Renderer, p platform.Platform, lg *log.Logg
 	// Activate all scopes and windows
 	c.STARSScope.Activate(r, p, lg)
 	c.ERAMScope.Activate(r, p, lg)
+	c.TowerScope.Activate(r, p, lg)
 	c.MessagesWindow.Activate(r, p, lg)
 	c.FlightStripWindow.Activate(r, p, lg)
 }

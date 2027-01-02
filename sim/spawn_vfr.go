@@ -200,6 +200,10 @@ func (s *Sim) spawnVFRDepartures() {
 	for airport, runways := range util.SortedMap(s.DepartureState) {
 		for runway, depState := range util.SortedMap(runways) {
 			if now.After(depState.NextVFRSpawn) {
+				if drop, wait := s.groundDeparture(airport, ""); drop || wait {
+					depState.NextVFRSpawn = now.Add(randomWait(depState.VFRSpawnRate, false, s.Rand))
+					continue
+				}
 				ac, err := s.makeNewVFRDeparture(airport, runway)
 				if ac == nil && err == nil {
 					continue // It goes as soon as it can.

@@ -386,8 +386,7 @@ func loadSavedSim(mgr *client.ConnectionManager, config *Config,
 	}
 
 	// Notify the active radar scope about the loaded sim
-	isSTARSSim := db.DB.IsTRACON(c.State.Facility) || db.DB.IsATCT(c.State.Facility)
-	activeRadarScope := config.ActiveRadarScope(isSTARSSim)
+	activeRadarScope := config.ActiveScope(c)
 	activeRadarScope.LoadedSim(c, plat, lg)
 	uiResetControlClient(c, config, plat, lg)
 
@@ -508,9 +507,7 @@ func runGUI(config *Config, configErr error, lg *log.Logger) error {
 			func() bool { return !config.DisableTextToSpeech && plat.AudioPlaybackError() == nil }, lg,
 			func(c *client.ControlClient) { // updated client
 				if c != nil {
-					// Determine if this is a STARS or ERAM scenario
-					isSTARSSim := db.DB.IsTRACON(c.State.Facility) || db.DB.IsATCT(c.State.Facility)
-					activeRadarScope = config.ActiveRadarScope(isSTARSSim)
+					activeRadarScope = config.ActiveScope(c)
 
 					// Reset each window for the new sim
 					activeRadarScope.ResetSim(c, plat, lg)
@@ -650,9 +647,11 @@ func runGUI(config *Config, configErr error, lg *log.Logger) error {
 		// shutdown (e.g., when secondary viewports are destroyed).
 		config.ShowSettings = ui.showSettings
 		config.ShowLaunchCtrl = ui.showLaunchControl
-		config.ShowScenarioInfo = ui.showScenarioInfo
-		config.ShowMessages = ui.showMessages
-		config.ShowFlightStrips = ui.showFlightStrips
+		if !ui.towerCab {
+			config.ShowScenarioInfo = ui.showScenarioInfo
+			config.ShowMessages = ui.showMessages
+			config.ShowFlightStrips = ui.showFlightStrips
+		}
 		config.ShowKeyboardRef = keyboardWindowVisible
 
 		// Inform imgui about input events from the user.

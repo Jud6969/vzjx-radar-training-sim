@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"maps"
@@ -498,6 +499,8 @@ func Load(resources fs.StatFS, e *util.ErrorLogger, lg *log.Logger) *Tables {
 				neighbor := string(neighborFac.ID)
 				loadNeighborControllers(configs, resources, sg, neighbor, fc.HandoffIDs, e)
 			}
+
+			sg.loadGround(resources, e)
 		}
 	}
 
@@ -644,9 +647,13 @@ func Load(resources fs.StatFS, e *util.ErrorLogger, lg *log.Logger) *Tables {
 // configuration is built from.
 func hashScenarioFiles(resources fs.FS) (string, error) {
 	h := sha256.New()
-	for _, dir := range []string{"scenarios", "configurations"} {
+	for _, dir := range []string{"scenarios", "configurations", "ground"} {
+		if _, err := fs.Stat(resources, dir); errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
 		err := fs.WalkDir(resources, dir, func(path string, d fs.DirEntry, err error) error {
-			if err != nil || d.IsDir() || filepath.Ext(path) != ".json" {
+			ext := filepath.Ext(path)
+			if err != nil || d.IsDir() || ext != ".json" && ext != ".geojson" {
 				return err
 			}
 			contents, err := fs.ReadFile(resources, path)

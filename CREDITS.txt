@@ -32,6 +32,12 @@ is via OpenScope (https://github.com/openscope/openscope), MIT licensed.
 Thanks also to the FAA for making CSV files of navaids and their locations easily
 available.
 
+The taxiway and parking maps used by the ground scenarios are vZJX's airport
+maps for ATCTrainer.
+
+The aerial photos in the tower cab are from the National Agriculture Imagery
+Program (USDA) and The National Map (USGS), and are in the public domain.
+
 *** Icons ***
 
 Courtesy of DALL-E 2:

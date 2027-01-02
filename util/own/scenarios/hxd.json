@@ -1,0 +1,283 @@
+{
+  "tracon": "SAV",
+  "name": "HXD Tower",
+  "default_scenario": "S1 Ground / Delivery, Runway 21",
+  "magnetic_adjustment": -0.5,
+  "airports": {
+    "KHXD": {
+      "approaches": {
+        "R3": {
+          "cifp_id": "R3"
+        },
+        "R21": {
+          "cifp_id": "R21"
+        },
+        "L21": {
+          "cifp_id": "L21"
+        }
+      },
+      "departure_routes": {
+        "3": {
+          "SMALZ,JROSS,LCAPE,CHS,TILLS,TERLY,RIYSA,BAGGY,TYBEE,GIPPL": {
+            "cleared_altitude": 2000,
+            "waypoints": "KHXD-21/h034"
+          }
+        },
+        "21": {
+          "SMALZ,JROSS,LCAPE,CHS,TILLS,TERLY,RIYSA,BAGGY,TYBEE,GIPPL": {
+            "cleared_altitude": 2000,
+            "waypoints": "KHXD-3/h214"
+          }
+        }
+      },
+      "departures": [
+        {
+          "airlines": [
+            {
+              "icao": "ENY"
+            },
+            {
+              "icao": "EJA"
+            }
+          ],
+          "destination": "KCLT",
+          "exit": "CHS",
+          "waypoints": "CHS STOCR7"
+        },
+        {
+          "airlines": [
+            {
+              "icao": "RPA"
+            }
+          ],
+          "destination": "KDCA",
+          "exit": "JROSS",
+          "waypoints": "JROSS CEELY Q113 AARNN WAVES CAPSS4"
+        },
+        {
+          "airlines": [
+            {
+              "icao": "RPA"
+            }
+          ],
+          "destination": "KATL",
+          "exit": "SMALZ",
+          "waypoints": "SMALZ TYFTR JJEDI4"
+        },
+        {
+          "airlines": [
+            {
+              "icao": "ENY"
+            }
+          ],
+          "destination": "KBOS",
+          "exit": "LCAPE",
+          "waypoints": "LCAPE Q87 GEARS BBOBO Q22 LLUND MERIT ROBUC3"
+        },
+        {
+          "airlines": [
+            {
+              "icao": "ENY"
+            },
+            {
+              "icao": "SKW"
+            }
+          ],
+          "destination": "KORD",
+          "exit": "TILLS",
+          "waypoints": "TILLS T437 WIXON V37 ALD CAE BENBY DOOGE Q93 HEVAN BONNT VEECK5"
+        },
+        {
+          "airlines": [
+            {
+              "icao": "ENY"
+            }
+          ],
+          "destination": "KPHL",
+          "exit": "CHS",
+          "waypoints": "CHS CRE RAPZZ Q135 RREGG Q117 SAWED Q97 ZJAAY JIIMS4"
+        },
+        {
+          "airlines": [
+            {
+              "icao": "RPA"
+            }
+          ],
+          "destination": "KLGA",
+          "exit": "LCAPE",
+          "waypoints": "LCAPE Q87 HURTS PROUD2"
+        },
+        {
+          "airlines": [
+            {
+              "icao": "SKW"
+            }
+          ],
+          "destination": "KEWR",
+          "exit": "JROSS",
+          "waypoints": "JROSS Q87 ALWZZ OGRAE Q99 QUART PHLBO4"
+        },
+        {
+          "airlines": [
+            {
+              "icao": "N",
+              "fleet": "lightGA"
+            },
+            {
+              "icao": "N",
+              "fleet": "fastGA"
+            }
+          ],
+          "destination": "KOPF",
+          "exit": "GIPPL",
+          "waypoints": "GIPPL WOPNR Q97 KENLL OMN"
+        },
+        {
+          "airlines": [
+            {
+              "icao": "N",
+              "fleet": "lightGA"
+            }
+          ],
+          "destination": "KLUK",
+          "exit": "TERLY",
+          "waypoints": "TERLY V437 CHS V53 SPA V605 HMV V310 LOZ V517 CODEL"
+        },
+        {
+          "airlines": [
+            {
+              "icao": "N",
+              "fleet": "lightGA"
+            }
+          ],
+          "destination": "KSSI",
+          "exit": "RIYSA",
+          "waypoints": "RIYSA"
+        },
+        {
+          "airlines": [
+            {
+              "icao": "N",
+              "fleet": "fastGA"
+            }
+          ],
+          "destination": "KLBE",
+          "exit": "BAGGY",
+          "waypoints": "BAGGY V437 FLO V3 SDZ V373 GSO V45 PSK V37 EKN V469 OTOWN"
+        },
+        {
+          "airlines": [
+            {
+              "icao": "N",
+              "fleet": "fastGA"
+            }
+          ],
+          "destination": "KFXE",
+          "exit": "TYBEE",
+          "waypoints": "TYBEE V1 STARY V437 OMN V3 MORGA"
+        }
+      ],
+      "vfr": {
+        "random_routes": {
+          "rate": 6
+        }
+      },
+      "departure_controller": "1N"
+    },
+    "KSAV": {}
+  },
+  "scenarios": {
+    "S1 Ground / Delivery, Runway 21": {
+      "description": "S1 practice at Hilton Head (HXD): you work ground and clearance delivery combined on 125.350. The computer works the tower and Savannah Approach. Departures use runway 21.",
+      "configuration": "28X",
+      "default_consolidation": {
+        "1G": []
+      },
+      "default_maps": [
+        "RADAR MAP"
+      ],
+      "departure_runways": [
+        {
+          "airport": "KHXD",
+          "runway": "21",
+          "rate": 10
+        }
+      ],
+      "inbound_rates": {},
+      "wind": {
+        "direction": "155-295"
+      },
+      "flight_following_request_rate": 0,
+      "ground": {
+        "airport": "KHXD",
+        "position": "1G",
+        "controller": {
+          "callsign": "HXD_GND",
+          "frequency": 125350,
+          "radio_name": "Hilton Head Ground"
+        },
+        "tower": "2T",
+        "departure": "1N",
+        "terminal_airlines": [
+          "EDV",
+          "ENY",
+          "JIA",
+          "PDT",
+          "RPA",
+          "SKW"
+        ],
+        "terminal_spots": [
+          "2",
+          "3",
+          "4"
+        ]
+      }
+    },
+    "S1 Ground / Delivery, Runway 3": {
+      "description": "S1 practice at Hilton Head (HXD): you work ground and clearance delivery combined on 125.350. The computer works the tower and Savannah Approach. Departures use runway 3.",
+      "configuration": "10X",
+      "default_consolidation": {
+        "1G": []
+      },
+      "default_maps": [
+        "RADAR MAP"
+      ],
+      "departure_runways": [
+        {
+          "airport": "KHXD",
+          "runway": "3",
+          "rate": 10
+        }
+      ],
+      "inbound_rates": {},
+      "wind": {
+        "direction": "015-155"
+      },
+      "flight_following_request_rate": 0,
+      "ground": {
+        "airport": "KHXD",
+        "position": "1G",
+        "controller": {
+          "callsign": "HXD_GND",
+          "frequency": 125350,
+          "radio_name": "Hilton Head Ground"
+        },
+        "tower": "2T",
+        "departure": "1N",
+        "terminal_airlines": [
+          "EDV",
+          "ENY",
+          "JIA",
+          "PDT",
+          "RPA",
+          "SKW"
+        ],
+        "terminal_spots": [
+          "2",
+          "3",
+          "4"
+        ]
+      }
+    }
+  }
+}

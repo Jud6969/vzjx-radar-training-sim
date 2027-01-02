@@ -773,6 +773,14 @@ func (s *Sim) spawnScheduledDepartures() {
 			break
 		}
 
+		if drop, wait := s.groundDeparture(e.DepartureAirport, e.Callsign); drop {
+			s.Schedule.Departures = deleteScheduledEntry(s.Schedule.Departures, i)
+			continue
+		} else if wait {
+			i++
+			continue
+		}
+
 		if e.Source == TrafficSourceScenario {
 			key := string(e.DepartureAirport) + "/" + string(e.Runway)
 			depState := s.DepartureState[e.DepartureAirport][e.Runway]

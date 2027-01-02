@@ -53,6 +53,7 @@ var (
 		showLaunchControl bool
 		showMessages      bool
 		showFlightStrips  bool
+		towerCab          bool // the session is a ground one
 
 		brief gui.Brief
 
@@ -393,6 +394,19 @@ func uiResetControlClient(c *client.ControlClient, config *Config, p platform.Pl
 	ui.launchControlWindow = nil
 	ui.showScenarioInfo = !config.NoBriefAtScenarioStart
 	clear(acknowledgedATIS)
+
+	// A ground session starts with just the tower cab. Which windows were
+	// open stays in the config for the next radar session.
+	towerCab := c != nil && c.State.Ground != nil
+	if towerCab {
+		if !ui.towerCab {
+			config.ShowMessages, config.ShowFlightStrips = ui.showMessages, ui.showFlightStrips
+		}
+		ui.showScenarioInfo, ui.showMessages, ui.showFlightStrips = false, false, false
+	} else if ui.towerCab {
+		ui.showMessages, ui.showFlightStrips = config.ShowMessages, config.ShowFlightStrips
+	}
+	ui.towerCab = towerCab
 }
 
 ///////////////////////////////////////////////////////////////////////////

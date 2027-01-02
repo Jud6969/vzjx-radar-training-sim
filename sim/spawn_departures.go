@@ -365,6 +365,13 @@ func (s *Sim) assignDepartureController(ac *Aircraft, nasFp *FlightPlan,
 }
 
 func (s *Sim) addDepartureToPool(ac *Aircraft, runway av.RunwayID, gateDelay time.Duration) {
+	if s.isGroundAirport(ac.DepartureAirport) {
+		if !s.parkDeparture(ac, runway) {
+			s.discardUnparkedDeparture(ac)
+		}
+		return
+	}
+
 	depac := makeDepartureAircraft(ac, s.State.SimTime, gateDelay)
 
 	ac.WaitingForLaunch = true
