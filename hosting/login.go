@@ -25,8 +25,8 @@ import (
 
 const (
 	// VATSIM allows only this redirect, which is set for the client there.
-	loginAddress  = "127.0.0.1:47480"
-	loginRedirect = "http://" + loginAddress + "/callback"
+	loginPort     = "47480"
+	loginRedirect = "http://localhost:" + loginPort + "/callback"
 	loginTimeout  = 5 * time.Minute
 
 	loginFileName = "vatsim-login.json"
@@ -191,9 +191,14 @@ func codeFromBrowser(ctx context.Context, link string, openBrowser func(url stri
 		return "", errUnavailable
 	}
 
-	l, err := net.Listen("tcp", loginAddress)
+	l, err := net.Listen("tcp4", "127.0.0.1:"+loginPort)
 	if err != nil {
 		return "", errors.New("Unable to log in: another copy of the sim on this PC may be waiting for a login")
+	}
+	listeners := []net.Listener{l}
+	// Browsers may take localhost to be this one. Not every PC has it.
+	if l, err := net.Listen("tcp6", "[::1]:"+loginPort); err == nil {
+		listeners = append(listeners, l)
 	}
 
 	var b [32]byte
@@ -227,7 +232,9 @@ func codeFromBrowser(ctx context.Context, link string, openBrowser func(url stri
 			}
 		}),
 	}
-	go srv.Serve(l)
+	for _, l := range listeners {
+		go srv.Serve(l)
+	}
 	defer func() {
 		// Let the page finish loading, but don't wait on an idle browser.
 		ctx, cancel := context.WithTimeout(context.Background(), time.Second)

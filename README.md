@@ -10,6 +10,10 @@ All of it, including the changes, is under vice's license, the GNU General Publi
 
 The source code of each release is in this repo, under the tag of the same name. The About window in the program links here. Anyone may share and change the program and its source code.
 
+**This is not an official VATSIM product.** It is made by and for vZJX. It is not affiliated with or endorsed by VATSIM, VATUSA or the FAA, and VATSIM only provides the login.
+
+What it does with your data is in the [privacy policy](PRIVACY.md).
+
 ## What is different
 
 - **Multi-controller sims run on the host's PC.** Nothing runs until the host picks "Create a sim that others can join" in vice's New Simulation window. That starts the server inside vice and connects it to a relay server, so the host needs no open port. Others see the sim in the same window and join as usual.
@@ -28,7 +32,7 @@ The code for this is in `hosting/`, `server/shared.go` and `client/remotes.go`.
 
 Logins go through the relay too, since VATSIM requires a secret that the program can't have. Its settings go in a file like `.env.example`: `.env` here for testing, and `/etc/vicerelay/vatsim.env` on the relay server, which only root should be able to read.
 
-The client comes from a VATSIM organization, with the redirect URL `http://127.0.0.1:47480/callback`. With the URL `https://auth-dev.vatsim.net` and a client from there, VATSIM's test accounts work instead: instructors and up are Training Staff, and observers to C3 can only join. Everyone knows their passwords, so only use that on a relay of your own, such as `go run ./cmd/vicerelay -listen 127.0.0.1:47401` with the program's `-server 127.0.0.1:47401` and that relay's key in `hosting/client.go`.
+The client comes from a VATSIM organization, with the redirect URL `http://localhost:47480/callback`. With the URL `https://auth-dev.vatsim.net` and a client from there, VATSIM's test accounts work instead: instructors and up are Training Staff, and observers to C3 can only join. Everyone knows their passwords, so only use that on a relay of your own, such as `go run ./cmd/vicerelay -listen 127.0.0.1:47401` with the program's `-server 127.0.0.1:47401` and that relay's key in `hosting/client.go`.
 
 The relay's public key is in `hosting/client.go`, and a new installer is needed after a change to it. Its private key stays on the relay server, in `/var/lib/vicerelay`, and also signs the logins.
 

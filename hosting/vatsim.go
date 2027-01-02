@@ -142,11 +142,15 @@ func NewVATSIM(config VATSIMConfig, key ssh.Signer, lg *slog.Logger) (*VATSIM, e
 
 // LoginURL returns the page where the user logs in. vice adds the state.
 func (v *VATSIM) LoginURL() string {
+	scope := "full_name"
+	if v.config.URL == vatsimSandboxURL {
+		scope += " vatsim_details" // for the rating; see checkRoster
+	}
 	return v.config.URL + "/oauth/authorize?" + url.Values{
 		"client_id":     {v.config.ClientID},
 		"response_type": {"code"},
 		"redirect_uri":  {loginRedirect},
-		"scope":         {"full_name vatsim_details"},
+		"scope":         {scope},
 	}.Encode()
 }
 
