@@ -36,6 +36,7 @@ var (
 		menuBarHeight float32
 
 		showAboutDialog bool
+		quit            bool // the user chose to quit in a dialog
 
 		iconTextureID uint32
 
