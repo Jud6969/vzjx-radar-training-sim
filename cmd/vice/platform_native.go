@@ -67,20 +67,14 @@ func initPlatformAndRenderer(config *Config, lg *log.Logger) (platform.Platform,
 // startBackgroundModelLoading kicks off background loading of the
 // speech-to-text and TTS models, and starts a goroutine to check for
 // speech-to-text CPU compatibility errors.
-//
-// uploadDone, when non-nil, gates the cgo model loads on a prior
-// run's crash-stderr upload completing. A recurring init-time crash
-// inside whisper.cpp would otherwise kill the next run before the report
-// is shipped, leaving it stranded forever.
-func startBackgroundModelLoading(config *Config, plat platform.Platform, lg *log.Logger,
-	uploadDone <-chan struct{}) {
+func startBackgroundModelLoading(config *Config, plat platform.Platform, lg *log.Logger) {
 	// If a prior run hit a GPU-init failure, stay on CPU to avoid the
 	// follow-on crash from whisper.cpp's Vulkan backend.
 	if config.WhisperGPUDisabled {
 		parakeet.DisableGPU()
 	}
 
-	client.PreloadSTTModel(lg, uploadDone, func() { config.WhisperGPUDisabled = true })
+	client.PreloadSTTModel(lg, func() { config.WhisperGPUDisabled = true })
 
 	// Start loading the TTS model in the background so it's ready
 	// when pilot readbacks or contacts are needed. With no audio device
@@ -91,7 +85,7 @@ func startBackgroundModelLoading(config *Config, plat platform.Platform, lg *log
 			"You will not hear pilot transmissions or alerts; they are still "+
 			"shown as text.", err)
 	} else {
-		tts.PreloadTTSModel(lg, uploadDone, audio.SampleRate)
+		tts.PreloadTTSModel(lg, audio.SampleRate)
 	}
 
 	// Check for speech recognition model errors asynchronously and show dialog if CPU not supported.

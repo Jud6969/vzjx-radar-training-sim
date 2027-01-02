@@ -132,7 +132,7 @@ import (
 // 120: OnFrequencyAircraft.Approach, the approach's full name, replaced by ApproachId; Groundspeed replaced by IAS; added the pilot's requests and sightings; STTLogArgs.Facility and ScenarioName
 // 121: static sim state is built from the resources: not sent to clients, not saved
 // 122: added Override to flight plan and handoff RPC argument structs
-// 123: vZJX Radar Training Sim: removed emergency aircraft
+// 123: vZJX Radar Training Sim: removed emergency aircraft, ReportCrash
 const ViceSerializeVersion = 123
 
 // ViceServerAddress is the relay that the shared server is reached through

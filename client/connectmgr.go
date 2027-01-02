@@ -30,7 +30,7 @@ type ConnectionManager struct {
 
 	LocalServer *Server
 	// RemoteServer is the server of the multi-controller sim that the user is
-	// in, or nil. Reports go to it, so nobody else's vice gets any.
+	// in, or nil.
 	RemoteServer *Server
 
 	remotes remotes
@@ -51,45 +51,22 @@ type ConnectionManager struct {
 	remoteScenarios *scenario.Tables
 	remoteCatalogs  map[string]map[string]*scenario.Catalog
 
-	// navTraces holds the traces that the local sim finished and that
-	// Update has yet to look at; navTraceUploads holds the ones that Update
-	// passed on for uploadNavTraces to send.
-	navTraces       chan []byte
-	navTraceUploads chan navTraceUpload
-
 	client              *ControlClient
 	connectionStartTime time.Time
 	ttsEnabled          func() bool // Evaluated per command so the user's setting can change at runtime
-	reportsEnabled      func() bool // Evaluated per report, like ttsEnabled
-	reporterID          string      // server.STTLogArgs.ReporterID
-
-	// benchmarkedModel is the speech recognition model that this
-	// configuration last sent a benchmark of. Update writes it when
-	// startSTTBenchmark's goroutine sends a model on sttBenchmarked.
-	benchmarkedModel    *string
-	sttBenchmarkStarted bool
-	sttBenchmarked      chan string
 
 	onNewClient func(*ControlClient)
 	onError     func(error)
 }
 
-func MakeServerManager(relayAddress string, ttsEnabled, reportsEnabled func() bool, reporterID string,
-	benchmarkedModel *string, lg *log.Logger, onNewClient func(*ControlClient),
-	onError func(error)) (*ConnectionManager, util.ErrorLogger) {
+func MakeServerManager(relayAddress string, ttsEnabled func() bool, lg *log.Logger,
+	onNewClient func(*ControlClient), onError func(error)) (*ConnectionManager, util.ErrorLogger) {
 	cm := &ConnectionManager{
-		remotes:          remotes{address: relayAddress, hosts: make(map[string]*remoteHost)},
-		ttsEnabled:       ttsEnabled,
-		reportsEnabled:   reportsEnabled,
-		reporterID:       reporterID,
-		benchmarkedModel: benchmarkedModel,
-		sttBenchmarked:   make(chan string, 1),
-		navTraces:        make(chan []byte, maxQueuedNavTraces),
-		navTraceUploads:  make(chan navTraceUpload, maxQueuedNavTraces),
-		onNewClient:      onNewClient,
-		onError:          onError,
+		remotes:     remotes{address: relayAddress, hosts: make(map[string]*remoteHost)},
+		ttsEnabled:  ttsEnabled,
+		onNewClient: onNewClient,
+		onError:     onError,
 	}
-	go uploadNavTraces(cm.navTraceUploads, lg)
 	errorLogger := cm.launchLocalServer(server.ViceWeatherAddress, lg)
 	return cm, errorLogger
 }
@@ -101,11 +78,10 @@ func MakeServerManager(relayAddress string, ttsEnabled, reportsEnabled func() bo
 func MakeLocalServerManager(ttsEnabled func() bool, lg *log.Logger,
 	onNewClient func(*ControlClient), onError func(error)) (*ConnectionManager, util.ErrorLogger) {
 	cm := &ConnectionManager{
-		localOnly:      true,
-		ttsEnabled:     ttsEnabled,
-		reportsEnabled: func() bool { return false },
-		onNewClient:    onNewClient,
-		onError:        onError,
+		localOnly:   true,
+		ttsEnabled:  ttsEnabled,
+		onNewClient: onNewClient,
+		onError:     onError,
 	}
 	errorLogger := cm.launchLocalServer("", lg)
 	return cm, errorLogger
@@ -115,9 +91,6 @@ func (cm *ConnectionManager) launchLocalServer(serverAddress string, lg *log.Log
 	config := server.LaunchConfig{
 		ServerAddress: serverAddress,
 		IsLocal:       true,
-	}
-	if !cm.localOnly {
-		config.UploadNavTrace = cm.queueNavTrace
 	}
 	localManager, rpcPort, errorLogger := server.LaunchServerAsync(config, lg)
 
@@ -151,61 +124,6 @@ func (cm *ConnectionManager) launchLocalServer(serverAddress string, lg *log.Log
 	}
 
 	return errorLogger
-}
-
-// maxQueuedNavTraces bounds how many finished traces wait in each of
-// ConnectionManager's queues.
-const maxQueuedNavTraces = 32
-
-// navTraceUpload is a trace and the connection to send it on.
-type navTraceUpload struct {
-	remote *RPCClient
-	trace  []byte
-}
-
-// queueNavTrace queues the trace of an aircraft that the user commanded in
-// the local sim for Update to send. The local server's sim calls it from its
-// own goroutine. If the queue is full, the trace is dropped.
-func (cm *ConnectionManager) queueNavTrace(trace []byte) {
-	select {
-	case cm.navTraces <- trace:
-	default:
-	}
-}
-
-// sendNavTraces passes the queued traces to uploadNavTraces if the user
-// allows reports and vice is connected to the remote server, and drops them
-// otherwise.
-func (cm *ConnectionManager) sendNavTraces() {
-	for {
-		select {
-		case trace := <-cm.navTraces:
-			if cm.RemoteServer == nil || !cm.reportsEnabled() {
-				continue
-			}
-			select {
-			case cm.navTraceUploads <- navTraceUpload{remote: cm.RemoteServer.RPCClient, trace: trace}:
-			default:
-			}
-		default:
-			return
-		}
-	}
-}
-
-// uploadNavTraces sends traces to the remote server one at a time, waiting a
-// second after each reply, so that uploads take little of the network. It
-// runs on its own goroutine because net/rpc writes a request to the socket
-// before Go returns, which on a slow connection would stall the GUI.
-func uploadNavTraces(uploads <-chan navTraceUpload, lg *log.Logger) {
-	defer lg.CatchAndReportCrash()
-
-	for u := range uploads {
-		if err := u.remote.CallWithTimeout(server.ReportNavTraceRPC, &server.NavTraceUpload{Trace: u.trace}, nil); err != nil {
-			lg.Infof("Uploading nav trace: %v", err)
-		}
-		time.Sleep(time.Second)
-	}
 }
 
 func (cm *ConnectionManager) LoadLocalSim(s *sim.Sim, initials string, lg *log.Logger) (*ControlClient, error) {
@@ -270,11 +188,6 @@ func (cm *ConnectionManager) handleSuccessfulConnection(result server.NewSimResu
 		cm.RemoteServer = nil
 	}
 
-	// STT reports go to the server that runs the sim, unless it is local.
-	if cm.RemoteServer != nil {
-		cm.client.SetRemoteServer(cm.RemoteServer.RPCClient)
-	}
-
 	if cm.onNewClient != nil {
 		cm.onNewClient(cm.client)
 	}
@@ -302,7 +215,7 @@ func (cm *ConnectionManager) makeControlClient(result *server.NewSimResult, srv 
 		VFRRunways:     result.VFRRunways,
 	}
 	return NewControlClient(makeSimState(common, result), scenarios.Resources, result.ControllerToken,
-		cm.ttsEnabled, cm.reportsEnabled, cm.reporterID, initials, srv.RPCClient, lg), nil
+		cm.ttsEnabled, initials, srv.RPCClient, lg), nil
 }
 
 // scenarios returns the scenarios that srv creates sims from, as the client
@@ -396,8 +309,6 @@ func (cm *ConnectionManager) ConnectToSim(config server.JoinSimRequest, initials
 
 func (cm *ConnectionManager) Update(p audio.Engine, lg *log.Logger) {
 	cm.updateRemotes()
-	cm.sendNavTraces()
-	cm.startSTTBenchmark(lg)
 
 	if cm.client != nil {
 		client := cm.client

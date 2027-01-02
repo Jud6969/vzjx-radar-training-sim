@@ -103,6 +103,12 @@ func (lc *LaunchControlWindow) Draw(p platform.Platform, config *Config) {
 		}, p), true)
 	}
 
+	imgui.Checkbox("Do not show scenario briefs at the start of scenarios", &config.NoBriefAtScenarioStart)
+	if imgui.Checkbox("Enable tower initiated go-arounds due to separation", &config.EnableTowerGoArounds) {
+		lc.client.State.LaunchConfig.EnableTowerGoArounds = config.EnableTowerGoArounds
+		lc.client.SetLaunchConfig(lc.client.State.LaunchConfig)
+	}
+
 	imgui.Separator()
 
 	flags := imgui.TableFlagsBordersH | imgui.TableFlagsBordersOuterV | imgui.TableFlagsRowBg |

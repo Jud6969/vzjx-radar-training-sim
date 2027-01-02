@@ -15,7 +15,6 @@ require (
 	github.com/go-gl/gl v0.0.0-20211210172815-726fda9656d6
 	github.com/goforj/godump v1.9.0
 	github.com/hashicorp/golang-lru/v2 v2.0.7
-	github.com/hugolgst/rich-go v0.0.0-20230917173849-4a4fb1d3c362
 	github.com/iancoleman/orderedmap v0.3.0
 	github.com/klauspost/compress v1.17.9
 	github.com/mmp/IconFontCppHeaders v0.0.0-20220907145128-86cc7607b455
@@ -119,7 +118,6 @@ require (
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20260526163538-3dc84a4a5aaa // indirect
 	google.golang.org/grpc v1.83.2 // indirect
 	google.golang.org/protobuf v1.36.11 // indirect
-	gopkg.in/natefinch/npipe.v2 v2.0.0-20160621034901-c1b8fa8bdcce // indirect
 )
 
 replace github.com/AllenDang/cimgui-go => github.com/mmp/cimgui-go v0.0.0-20261224150255-8caa995a53a5

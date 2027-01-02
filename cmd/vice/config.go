@@ -5,7 +5,6 @@
 package main
 
 import (
-	"crypto/rand"
 	_ "embed"
 	"encoding/json"
 	"errors"
@@ -59,22 +58,10 @@ type Config struct {
 	ShowMessages     bool
 	ShowFlightStrips bool
 
-	AskedDiscordOptIn      bool
-	InhibitDiscordActivity bool
-	AskedDataSharingOptIn  bool
-	InhibitDataSharing     bool
-	NotifiedTargetGenMode  bool
-	DisableTextToSpeech    bool
-	TTSPlaybackSpeed       float32
-	EnableTowerGoArounds   bool
-
-	// STTReporterID is a random ID that the voice transmissions that this
-	// configuration reports carry, so that reviewers can group them.
-	STTReporterID string
-
-	// BenchmarkedModel is the speech recognition model that this
-	// configuration last sent a benchmark of.
-	BenchmarkedModel string
+	NotifiedTargetGenMode bool
+	DisableTextToSpeech   bool
+	TTSPlaybackSpeed      float32
+	EnableTowerGoArounds  bool
 
 	ControllerInitials string
 
@@ -422,9 +409,6 @@ func LoadOrMakeDefaultConfig(lg *log.Logger) (config *Config, configErr error) {
 	}
 	if config.UIFontSize == 0 {
 		config.UIFontSize = 16
-	}
-	if config.STTReporterID == "" {
-		config.STTReporterID = rand.Text()
 	}
 	if config.TTSPlaybackSpeed == 0 {
 		config.TTSPlaybackSpeed = tts.DefaultPlaybackSpeed

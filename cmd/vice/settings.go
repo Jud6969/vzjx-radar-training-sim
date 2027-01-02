@@ -53,21 +53,6 @@ func uiDrawSettingsWindow(c *client.ControlClient, config *Config, activeRadarSc
 		c.SetSimRate(c.State.SimRate)
 	}
 
-	update := !config.InhibitDiscordActivity
-	imgui.Checkbox("Update Discord activity status", &update)
-	config.InhibitDiscordActivity = !update
-
-	send := !config.InhibitDataSharing
-	imgui.Checkbox("Send voice recordings and flight records to the vice server", &send)
-	config.InhibitDataSharing = !send
-
-	imgui.Checkbox("Do not show scenario briefs at the start of scenarios", &config.NoBriefAtScenarioStart)
-
-	if imgui.Checkbox("Enable tower initiated go-arounds due to separation", &config.EnableTowerGoArounds) {
-		c.State.LaunchConfig.EnableTowerGoArounds = config.EnableTowerGoArounds
-		c.SetLaunchConfig(c.State.LaunchConfig)
-	}
-
 	imgui.Separator()
 
 	if imgui.BeginComboV("UI Font Size", strconv.Itoa(config.UIFontSize), imgui.ComboFlagsHeightLarge) {

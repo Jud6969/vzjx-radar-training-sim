@@ -98,11 +98,7 @@ func imguiInit(config *Config) {
 func run(config *Config, lg *log.Logger) error {
 	defer lg.CatchAndReportCrash()
 
-	// Send the crash-stderr files left behind by a prior run that died of a
-	// runtime fatal, which skips the deferred crash handler. Loading the TTS
-	// model waits for this, so that a crash there can't keep recurring
-	// before its report reaches the server.
-	uploadDone := lg.UploadAndDeleteCrashStderrFiles()
+	lg.CleanUpCrashStderrFiles()
 
 	imguiInit(config)
 
@@ -144,7 +140,7 @@ func run(config *Config, lg *log.Logger) error {
 		return err
 	}
 
-	app, err := newApp(config, plat, render, uploadDone, false, lg)
+	app, err := newApp(config, plat, render, false, lg)
 	if err != nil {
 		showStartupError(plat, uiFont, err, config, lg)
 		return err

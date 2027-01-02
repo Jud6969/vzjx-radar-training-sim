@@ -150,43 +150,6 @@ func (s *sttReportStore) Save(args *STTLogArgs) {
 }
 
 ///////////////////////////////////////////////////////////////////////////
-// Crash Reporting
-
-// ReportCrash receives crash reports from clients, logs them, and saves
-// them in the log directory. This RPC does not require a controller token.
-func (sm *SimManager) ReportCrash(report *log.CrashReport, _ *struct{}) (retErr error) {
-	defer sm.lg.CatchAndReportCrashWithError(&retErr)
-
-	sm.lg.Warn("Received crash report from client",
-		slog.String("cpu_model", report.System.CPUModel),
-		slog.String("gpu_renderer", report.System.GPURenderer),
-		slog.String("gpu_version", report.System.GPUVersion),
-		slog.Time("crash_time", report.Timestamp))
-
-	if err := saveCrashReport(sm.lg.LogDir, report.Report); err != nil {
-		sm.lg.Errorf("Failed to write crash report: %v", err)
-	}
-
-	return nil
-}
-
-// saveCrashReport saves a client's crash report in a file in dir. The name
-// has the time that the report arrived, since a client may send a report
-// long after the crash. It also has a random part, since all of the servers
-// archive their files in one bucket, which never replaces an object.
-func saveCrashReport(dir, report string) error {
-	f, err := os.CreateTemp(dir, "client-crash-"+time.Now().UTC().Format("2006-01-02T15-04-05")+"-*.txt")
-	if err != nil {
-		return err
-	}
-	if _, err := f.WriteString(report); err != nil {
-		f.Close()
-		return err
-	}
-	return f.Close()
-}
-
-///////////////////////////////////////////////////////////////////////////
 // STT Log Reporting
 
 // STTLogArgs is what a client reports about a voice transmission when the

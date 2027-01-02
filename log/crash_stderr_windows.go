@@ -19,8 +19,7 @@ import (
 // unrecoverable conditions like "signal arrived during external code
 // execution" — is written to fd 2 via WriteFile(GetStdHandle(
 // STD_ERROR_HANDLE), ...). If we install a file as STD_ERROR_HANDLE
-// before any crash occurs, that dump lands in the file and we can
-// upload it on the next run.
+// before any crash occurs, that dump lands in the file.
 
 var currentCrashStderr *os.File
 
@@ -30,10 +29,9 @@ var currentCrashStderr *os.File
 // skipped because stderr is already a real console).
 //
 // The file is left in place on process exit; the next vice or backshop
-// startup scans for these files and uploads any that aren't deleted via
-// RemoveCurrentCrashStderrFile. That way a Go runtime fatal — which
-// does not run deferred functions — leaves its dump behind for the
-// next run to ship to the crash server.
+// startup deletes the ones without a crash in them; see
+// CleanUpCrashStderrFiles. That way a Go runtime fatal — which
+// does not run deferred functions — leaves its dump behind.
 func redirectStderrToCrashFile(logDir string) string {
 	if logDir == "" {
 		return ""
@@ -87,7 +85,7 @@ func redirectStderrToCrashFile(logDir string) string {
 // RemoveCurrentCrashStderrFile closes and deletes the crash-stderr
 // file created by this run. Callers should defer this in main() so
 // that a clean exit leaves no file behind; only runtime fatals (which
-// skip defers) leave the file around to be uploaded on the next start.
+// skip defers) leave the file around.
 func RemoveCurrentCrashStderrFile() {
 	currentCrashStderrMu.Lock()
 	f := currentCrashStderr

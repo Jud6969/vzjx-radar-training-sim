@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
-	"net/rpc"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -28,12 +27,8 @@ type Logger struct {
 	LogDir  string
 	Start   time.Time
 
-	mu               sync.Mutex
-	crashRPCClient   *rpc.Client
-	crashClientReady chan struct{}
-	crashClientOnce  sync.Once
-	crashDial        func() (*rpc.Client, error)
-	systemInfo       SystemInfo
+	mu         sync.Mutex
+	systemInfo SystemInfo
 }
 
 // DefaultLogDir returns the log directory the logger would pick given
@@ -118,11 +113,10 @@ func New(server bool, level string, dir string) *Logger {
 		h.json = h.json.WithAttrs([]slog.Attr{slog.String("revision", VCSRevision())})
 	}
 	l := &Logger{
-		Logger:           slog.New(h),
-		LogFile:          w.Filename,
-		LogDir:           dir,
-		Start:            time.Now(),
-		crashClientReady: make(chan struct{}),
+		Logger:  slog.New(h),
+		LogFile: w.Filename,
+		LogDir:  dir,
+		Start:   time.Now(),
 	}
 
 	// Collect CPU info for crash reports
@@ -263,13 +257,11 @@ func (l *Logger) Errorf(msg string, args ...any) {
 
 func (l *Logger) With(args ...any) *Logger {
 	return &Logger{
-		Logger:         l.Logger.With(args...),
-		LogFile:        l.LogFile,
-		LogDir:         l.LogDir,
-		Start:          l.Start,
-		crashRPCClient: l.crashRPCClient,
-		crashDial:      l.crashDial,
-		systemInfo:     l.systemInfo,
+		Logger:     l.Logger.With(args...),
+		LogFile:    l.LogFile,
+		LogDir:     l.LogDir,
+		Start:      l.Start,
+		systemInfo: l.systemInfo,
 	}
 }
 

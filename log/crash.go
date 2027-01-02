@@ -6,7 +6,6 @@ package log
 
 import (
 	"fmt"
-	"net/rpc"
 	"os"
 	"path/filepath"
 	"runtime/debug"
@@ -29,64 +28,6 @@ type SystemInfo struct {
 	GoVersion   string
 	OS          string
 	Arch        string
-}
-
-// CrashReport is sent via RPC when a crash occurs.
-type CrashReport struct {
-	Report    string
-	System    SystemInfo
-	Timestamp time.Time
-}
-
-// SetCrashReportClient sets the RPC client to use for sending crash reports
-// to the server. This should be called after connecting to the server.
-func (l *Logger) SetCrashReportClient(client *rpc.Client) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	l.crashRPCClient = client
-	if client != nil {
-		l.crashClientOnce.Do(func() { close(l.crashClientReady) })
-	}
-}
-
-// SetCrashReportDialer has crash reports sent over a connection that dial
-// makes when there is one to send. It is for programs that otherwise have
-// no connection to the server, which drops connections that sit idle.
-func (l *Logger) SetCrashReportDialer(dial func() (*rpc.Client, error)) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	l.crashDial = dial
-}
-
-// crashReportClient returns the client to send crash reports with, or nil
-// if there is none, along with a function to call once done with it. A
-// connection set with SetCrashReportClient may arrive after a crash, so
-// this waits up to wait for one unless there is a dialer to use instead.
-func (l *Logger) crashReportClient(wait time.Duration) (*rpc.Client, func()) {
-	l.mu.Lock()
-	client, dial := l.crashRPCClient, l.crashDial
-	l.mu.Unlock()
-
-	if client != nil {
-		return client, func() {}
-	}
-	if dial != nil {
-		c, err := dial()
-		if err != nil {
-			l.Warnf("Unable to connect to send crash report: %v", err)
-			return nil, func() {}
-		}
-		return c, func() { c.Close() }
-	}
-
-	select {
-	case <-l.crashClientReady:
-		l.mu.Lock()
-		client = l.crashRPCClient
-		l.mu.Unlock()
-	case <-time.After(wait):
-	}
-	return client, func() {}
 }
 
 // SetGPUInfo sets the GPU information for crash reports. This should be
@@ -152,9 +93,8 @@ func (l *Logger) CatchAndReportCrashWithError(err *error) {
 	}
 }
 
-// ReportCrashRPC is the RPC method name for crash reports.
-const ReportCrashRPC = "SimManager.ReportCrash"
-
+// ReportCrash prints a report of a crash and saves it in the log directory. It
+// is not sent anywhere.
 func (l *Logger) ReportCrash(err any) {
 	l.Errorf("Crashed: %v", err)
 
@@ -194,40 +134,10 @@ func (l *Logger) ReportCrash(err any) {
 	// Print it to stdout
 	fmt.Println(report.String())
 
-	// Try to save it to disk locally as a backup
-	fn := filepath.Join(l.LogDir, "crash-"+now.Format(time.RFC3339)+".txt")
-	_ = os.WriteFile(fn, []byte(report.String()), 0o600)
-
-	// Non-release (developer) builds don't upload crash reports to the
-	// shared server.
-	if !ReleaseBuild {
-		return
-	}
-
-	rpcClient, release := l.crashReportClient(4 * time.Second)
-	defer release()
-	if rpcClient == nil {
-		l.Warn("No crash report RPC client available")
-		return
-	}
-
-	crashReport := &CrashReport{
-		Report:    report.String(),
-		System:    sysInfo,
-		Timestamp: now,
-	}
-	// Attempt to send, but don't block for long since we're crashing
-	done := make(chan *rpc.Call, 1)
-	rpcClient.Go(ReportCrashRPC, crashReport, &struct{}{}, done)
-	select {
-	case call := <-done:
-		if call.Error != nil {
-			l.Errorf("Error sending crash report via RPC: %v", call.Error)
-		} else {
-			l.Info("Crash report sent via RPC")
-		}
-	case <-time.After(4 * time.Second):
-		l.Warn("Timeout sending crash report via RPC")
+	// File names can't have colons on Windows.
+	fn := filepath.Join(l.LogDir, "crash-"+now.Format("2006-01-02T15-04-05")+".txt")
+	if err := os.WriteFile(fn, []byte(report.String()), 0o600); err != nil {
+		l.Errorf("Unable to save the crash report: %v", err)
 	}
 }
 
@@ -245,8 +155,8 @@ func filterRelevantCPUFlags(flags []string) []string {
 
 // Shared state for the platform-specific stderr redirect (currently
 // only implemented on Windows; see crash_stderr_windows.go) and for
-// the cross-platform upload-on-startup path (crash_stderr_upload.go).
-// Declared here so non-Windows builds still compile the upload code.
+// the cross-platform cleanup on startup (crash_stderr_cleanup.go).
+// Declared here so non-Windows builds still compile the cleanup code.
 var (
 	currentCrashStderrMu sync.Mutex
 	currentCrashStderrFn string
@@ -256,8 +166,7 @@ var (
 // Windows, where those are linked without a console, it first redirects
 // stderr into a crash-stderr file in the log directory unless stderr
 // already goes to a console. The Go runtime's dump for a fatal error, which
-// skips deferred crash handlers, then lands in that file for the next run
-// to upload. The redirect has to come first because the logger captures
+// skips deferred crash handlers, then lands in that file. The redirect has to come first because the logger captures
 // os.Stderr when it is created.
 func NewWithStderrCapture(level, dir string) *Logger {
 	dir = DefaultLogDir(false /* not server mode */, dir)
@@ -271,8 +180,7 @@ func NewWithStderrCapture(level, dir string) *Logger {
 
 // buildInfoReport returns the "== Build Info ==" block naming the program
 // and build that is running. Crash reports for a fatal caught via stderr
-// redirection are uploaded by a *later* run, possibly of a different program
-// sharing the log directory, so the stderr file records this itself rather
+// redirection share a log directory with those of other programs, so the stderr file records this itself rather
 // than leaving the reader to infer it from paths in the traceback.
 func buildInfoReport() string {
 	var b strings.Builder

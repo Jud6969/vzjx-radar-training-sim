@@ -16,7 +16,6 @@ import (
 	"github.com/mmp/vice/log"
 	"github.com/mmp/vice/parakeet"
 	"github.com/mmp/vice/platform/audio"
-	"github.com/mmp/vice/server"
 	"github.com/mmp/vice/sim"
 	"github.com/mmp/vice/speech/stt"
 	"github.com/mmp/vice/util"
@@ -135,11 +134,7 @@ var sttLogForwarderOnce sync.Once
 // that it is ready when the user first presses PTT. If the model fails to
 // load or run on the GPU, it disables the GPU, calls gpuFailed so that the
 // caller can keep later runs off the GPU, and loads it on the CPU.
-//
-// uploadDone, when non-nil, must be closed before the model is loaded: a
-// recurring crash in the library would otherwise kill the next run before
-// the prior run's crash report is uploaded.
-func PreloadSTTModel(lg *log.Logger, uploadDone <-chan struct{}, gpuFailed func()) {
+func PreloadSTTModel(lg *log.Logger, gpuFailed func()) {
 	sttModelOnce.Do(func() {
 		// Route the library's logs into vice.slog so that, if the C++ load
 		// throws or fails, the breadcrumbs leading up to it are preserved.
@@ -149,9 +144,6 @@ func PreloadSTTModel(lg *log.Logger, uploadDone <-chan struct{}, gpuFailed func(
 			defer close(sttModelDone)
 			defer lg.CatchAndReportCrash()
 
-			if uploadDone != nil {
-				<-uploadDone
-			}
 			if err := checkCPUSupport(); err != nil {
 				sttModelErr = err
 				lg.Warnf("Speech-to-text unavailable: %v", err)
@@ -246,9 +238,6 @@ func (c *ControlClient) GetAndClearPTTReleaseTime() time.Time {
 type streamingSTT struct {
 	mu      sync.Mutex
 	samples []float32 // 16 kHz mono
-	// released is how many samples had arrived when PTT was released, or 0
-	// if it was not.
-	released int
 }
 
 // StartStreamingSTT begins a transcription session.
@@ -269,21 +258,6 @@ func (c *ControlClient) StartStreamingSTT(lg *log.Logger) error {
 	lg.Info("SPEECH: STT started, sttActive=true")
 
 	return nil
-}
-
-// MarkPTTRelease records that PTT was released at this point in the
-// transmission being recorded, which continues until StopStreamingSTT. If
-// PTT is pressed and released again before then, the last release counts.
-func (c *ControlClient) MarkPTTRelease() {
-	c.mu.Lock()
-	sttSession := c.streamingSTT
-	c.mu.Unlock()
-
-	if sttSession != nil {
-		sttSession.mu.Lock()
-		sttSession.released = len(sttSession.samples)
-		sttSession.mu.Unlock()
-	}
 }
 
 // StopStreamingSTT ends the streaming session and processes the final result.
@@ -316,7 +290,7 @@ func (c *ControlClient) StopStreamingSTT(lg *log.Logger) {
 		defer lg.CatchAndReportCrash()
 
 		sttSession.mu.Lock()
-		samples, released := sttSession.samples, sttSession.released
+		samples := sttSession.samples
 		sttSession.mu.Unlock()
 		audioDuration := time.Duration(len(samples)) * time.Second / audio.InputSampleRate
 
@@ -338,23 +312,7 @@ func (c *ControlClient) StopStreamingSTT(lg *log.Logger) {
 			controllerRadioName = ctrl.RadioName
 		}
 
-		// If the user allows reports, every transmission is reported,
-		// including those in which the recognizer heard nothing. The
-		// deferred call sends the report with the command that vice decoded.
-		report := &server.STTLogArgs{
-			AudioDuration:       audioDuration,
-			PTTRelease:          time.Duration(released) * time.Second / audio.InputSampleRate,
-			Processor:           parakeet.ProcessorDescription(),
-			Model:               sttModelFile,
-			ControllerRadioName: controllerRadioName,
-			Facility:            c.State.Facility,
-			ScenarioName:        c.State.ScenarioName,
-			AircraftContext:     aircraftCtx,
-		}
-		defer c.reportSTT(report, samples)
-
 		firstText, err := sttModel.Transcribe(samples)
-		report.Transcript = firstText
 		if err != nil {
 			lg.Warnf("Transcription failed in %v: %v", time.Since(pttReleaseTime), err)
 			c.transmissions.Unhold()
@@ -363,13 +321,9 @@ func (c *ControlClient) StopStreamingSTT(lg *log.Logger) {
 		}
 		lg.Infof("Transcription completed in %v: %q", time.Since(pttReleaseTime), firstText)
 
-		stt.StartCapture()
 		rd, err := c.sttTranscriber.DecodeWithRetry(aircraftCtx, firstText, controllerRadioName, func() (string, error) {
-			text, err := sttModel.TranscribePadded(samples)
-			report.RetryTranscript = &text
-			return text, err
+			return sttModel.TranscribePadded(samples)
 		})
-		report.STTDebugLogs = stt.StopCapture()
 		finalText, decoded := rd.Transcript, rd.Decoded
 
 		c.mu.Lock()
@@ -378,12 +332,10 @@ func (c *ControlClient) StopStreamingSTT(lg *log.Logger) {
 		c.mu.Unlock()
 
 		totalDuration := time.Since(pttReleaseTime)
-		report.STTDuration = totalDuration
 		timingStr := fmt.Sprintf("%.0fms", float64(totalDuration.Microseconds())/1000)
 
 		if err != nil {
 			lg.Infof("STT error: %v", err)
-			report.Commands = "Error: " + err.Error()
 			c.transmissions.Unhold()
 			c.postSTTEvent(finalText, "Error: "+err.Error(), timingStr)
 			return
@@ -398,7 +350,6 @@ func (c *ControlClient) StopStreamingSTT(lg *log.Logger) {
 			}
 			c.postSTTEvent(finalText, decoded, timingStr)
 		} else {
-			report.Callsign, report.Commands, _ = strings.Cut(decoded, " ")
 			lg.Infof("STT command: %s", decoded)
 
 			// The pilot of the last message is the one who may ask for it

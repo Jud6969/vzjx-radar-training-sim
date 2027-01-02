@@ -26,13 +26,10 @@ import (
 type ControlClient struct {
 	controllerToken string
 	client          *RPCClient
-	remoteServer    *RPCClient // Remote server for STT reports
 
 	// Speech/TTS management
 	transmissions     *TransmissionManager
 	ttsEnabled        func() bool
-	reportsEnabled    func() bool
-	reporterID        string // server.STTLogArgs.ReporterID
 	sttActive         bool
 	LastTranscription string
 	LastCommand       string
@@ -140,12 +137,6 @@ func (c *ControlClient) DrainEvents() []sim.Event {
 	return events
 }
 
-func (c *ControlClient) SetRemoteServer(remote *RPCClient) {
-	c.mu.Lock()
-	c.remoteServer = remote
-	c.mu.Unlock()
-}
-
 type RPCClient struct {
 	*rpc.Client
 }
@@ -237,8 +228,8 @@ func (p *pendingCall) InvokeCallback(c *ControlClient) {
 	}
 }
 
-func NewControlClient(ss SimState, resources fs.StatFS, controllerToken string, ttsEnabled, reportsEnabled func() bool,
-	reporterID, initials string, client *RPCClient, lg *log.Logger) *ControlClient {
+func NewControlClient(ss SimState, resources fs.StatFS, controllerToken string, ttsEnabled func() bool,
+	initials string, client *RPCClient, lg *log.Logger) *ControlClient {
 	cc := &ControlClient{
 		controllerToken:   controllerToken,
 		client:            client,
@@ -248,8 +239,6 @@ func NewControlClient(ss SimState, resources fs.StatFS, controllerToken string, 
 		State:             ss,
 		transmissions:     NewTransmissionManager(lg),
 		ttsEnabled:        ttsEnabled,
-		reportsEnabled:    reportsEnabled,
-		reporterID:        reporterID,
 		sttTranscriber:    stt.NewTranscriber(lg),
 	}
 

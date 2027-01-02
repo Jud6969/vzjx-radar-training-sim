@@ -1,4 +1,4 @@
-// log/crash_stderr_upload_test.go
+// log/crash_stderr_cleanup_test.go
 // Copyright(c) vice contributors, licensed under the GNU Public License, Version 3.
 // SPDX: GPL-3.0-only
 
@@ -62,7 +62,7 @@ time=2026-06-14T09:42:40.028-04:00 level=ERROR msg="TRACON TPA / Scenario: inbou
 
 func TestHasRuntimeFatalMarker_StderrNoise(t *testing.T) {
 	// User closed via Task Manager after a session with warnings — no
-	// actual crash; should not be uploaded.
+	// actual crash; should not be kept.
 	const body = `=== capture start ===
 time=2026-06-15T10:43:31 level=WARN msg="Subscriber has not called Get() recently"
 time=2026-06-15T10:57:29 level=WARN msg="ERAM cursor not found"

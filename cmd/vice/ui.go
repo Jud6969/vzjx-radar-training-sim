@@ -141,12 +141,6 @@ func uiInit(r renderer.Renderer, p platform.Platform, config *Config, lg *log.Lo
 		uiShowModalDialog(gui.NewModalDialog(&WhatsNewModalClient{config: config}, p), false)
 	}
 
-	if !config.AskedDiscordOptIn {
-		uiShowDiscordOptInDialog(p, config)
-	}
-	if !config.AskedDataSharingOptIn {
-		uiShowDataSharingOptInDialog(p, config)
-	}
 	if !config.NotifiedTargetGenMode {
 		uiShowTargetGenCommandModeDialog(p, config)
 	}
@@ -637,7 +631,6 @@ func uiHandlePTTKey(p platform.Platform, controlClient *client.ControlClient, co
 		if ui.pttRecording && ui.pttReleaseTime.IsZero() {
 			ui.pttReleaseTime = time.Now()
 			if controlClient != nil {
-				controlClient.MarkPTTRelease()
 			}
 		}
 		if ui.pttRecording && (time.Since(ui.pttReleaseTime) >= pttMaxReleaseTail || p.RecordingEndsInSilence(pttEndSilence)) {

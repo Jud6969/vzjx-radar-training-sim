@@ -466,15 +466,9 @@ func runGUI(config *Config, configErr error, lg *log.Logger) error {
 
 	defer lg.CatchAndReportCrash()
 
-	// Ship any crash-stderr files left behind by a prior run that died
-	// via a runtime fatal (which skips the deferred crash handler).
-	// The returned channel closes once the upload work is done; we
-	// pass it to the risky model preloads below so a recurring
-	// init-time crash can't kill us before the prior report reaches
-	// the server.
-	uploadDone := lg.UploadAndDeleteCrashStderrFiles()
+	lg.CleanUpCrashStderrFiles()
 
-	// Local sims used to write nav traces here; they upload them now.
+	// Local sims used to write nav traces here.
 	if err := os.RemoveAll(filepath.Join(lg.LogDir, "navtraces")); err != nil {
 		lg.Errorf("removing old nav traces: %v", err)
 	}
@@ -510,8 +504,7 @@ func runGUI(config *Config, configErr error, lg *log.Logger) error {
 		db.InitDB()
 		nav.InitNavLog(*navLog, *navLogCategories, *navLogCallsign)
 		mgr, errorLogger = client.MakeServerManager(*serverAddress,
-			func() bool { return !config.DisableTextToSpeech && plat.AudioPlaybackError() == nil },
-			func() bool { return !config.InhibitDataSharing }, config.STTReporterID, &config.BenchmarkedModel, lg,
+			func() bool { return !config.DisableTextToSpeech && plat.AudioPlaybackError() == nil }, lg,
 			func(c *client.ControlClient) { // updated client
 				if c != nil {
 					// Determine if this is a STARS or ERAM scenario
@@ -526,14 +519,6 @@ func runGUI(config *Config, configErr error, lg *log.Logger) error {
 					// Apply waypoint commands if specified via command line (only for new clients)
 					if *waypointCommands != "" {
 						c.SetWaypointCommands(*waypointCommands)
-					}
-
-					// Set crash report RPC client - prefer remote server so crashes
-					// are reported to the public server even for local sims
-					if mgr.RemoteServer != nil && mgr.RemoteServer.RPCClient != nil {
-						lg.SetCrashReportClient(mgr.RemoteServer.RPCClient.Client)
-					} else if mgr.LocalServer != nil && mgr.LocalServer.RPCClient != nil {
-						lg.SetCrashReportClient(mgr.LocalServer.RPCClient.Client)
 					}
 				}
 				uiResetControlClient(c, config, plat, lg)
@@ -591,11 +576,7 @@ func runGUI(config *Config, configErr error, lg *log.Logger) error {
 	}
 	warnUnreadOverlayFiles(plat, lg)
 
-	// Kick off STT + TTS preload now that the connection manager
-	// exists. Its goroutines wait on uploadDone before doing any cgo
-	// work, so a recurring init-time crash in whisper.cpp can't kill us
-	// before the prior run's crash report reaches the server.
-	startBackgroundModelLoading(config, plat, lg, uploadDone)
+	startBackgroundModelLoading(config, plat, lg)
 
 	// Restore previously-saved simulation if available.
 	if c, arp := loadSavedSim(mgr, config, plat, lg); c != nil {
@@ -624,20 +605,6 @@ func runGUI(config *Config, configErr error, lg *log.Logger) error {
 
 	for {
 		plat.SetWindowTitle("vZJX Radar Training Sim: " + controlClient.Status())
-
-		if controlClient == nil {
-			SetDiscordStatus(DiscordStatus{Start: mgr.ConnectionStartTime()}, config, lg)
-		} else {
-			pos := controlClient.State.GetPositionsForTCW(controlClient.State.UserTCW)
-			posStr := strings.Join(util.MapSlice(pos, func(p sim.ControlPosition) string { return string(p) }), ", ")
-			stats := controlClient.SessionStats
-			SetDiscordStatus(DiscordStatus{
-				TotalDepartures: stats.Departures + stats.IntraFacility,
-				TotalArrivals:   stats.Arrivals + stats.IntraFacility,
-				Position:        posStr,
-				Start:           mgr.ConnectionStartTime(),
-			}, config, lg)
-		}
 
 		mgr.Update(plat, lg)
 
@@ -751,7 +718,7 @@ func main() {
 	// defer is installed) propagates past us, and the runtime prints
 	// its stack to stderr *after* defers run. Removing the file here
 	// would close and delete it before that print, throwing away the
-	// only artifact we'd be uploading next run.
+	// only record of the crash.
 	cleanExit := false
 	defer func() {
 		if cleanExit {
@@ -787,8 +754,7 @@ func main() {
 			profiler.Cleanup() // defers don't run with exit
 		}
 		// Controlled failure: remove this run's crash-stderr file so
-		// the next run doesn't upload the lg.Errorf output above as a
-		// fake "Crashed (stderr capture from prior run)" report.
+		// the lg.Errorf output above isn't kept as if it were a crash.
 		log.RemoveCurrentCrashStderrFile()
 		os.Exit(1)
 	}
