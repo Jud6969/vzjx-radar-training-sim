@@ -38,6 +38,9 @@ type discordTokens struct {
 	RefreshToken string    `json:"refresh_token"`
 	ExpiresIn    int       `json:"expires_in,omitempty"`
 	Expires      time.Time `json:"expires"`
+
+	// Pass is the result of the last check of the user's roles.
+	Pass *Pass `json:"pass,omitempty"`
 }
 
 func loginFile() (string, error) {
@@ -53,7 +56,6 @@ func (t *discordTokens) save() error {
 	if err != nil {
 		return err
 	}
-	t.Expires, t.ExpiresIn = time.Now().Add(time.Duration(t.ExpiresIn)*time.Second), 0
 	b, err := json.Marshal(t)
 	if err != nil {
 		return err
@@ -64,33 +66,49 @@ func (t *discordTokens) save() error {
 	return os.WriteFile(path, b, 0o600)
 }
 
-// savedToken returns the access token of the last login, renewing it if it is
-// about to expire, or "" if the user has to log in.
-func savedToken(ctx context.Context) string {
+// savedLogin returns the last login, or nil if there is none.
+func savedLogin() *discordTokens {
 	path, err := loginFile()
 	if err != nil {
-		return ""
+		return nil
 	}
 	b, err := os.ReadFile(path)
 	if err != nil {
-		return ""
+		return nil
 	}
 	var t discordTokens
 	if json.Unmarshal(b, &t) != nil {
-		return ""
+		return nil
+	}
+	return &t
+}
+
+// savedToken returns the access token of the last login, renewing it if it is
+// about to expire, or "" if the user has to log in. The error is
+// errDiscordUnavailable if it isn't known which.
+func savedToken(ctx context.Context) (string, error) {
+	t := savedLogin()
+	if t == nil || t.AccessToken == "" {
+		return "", nil
 	}
 	if time.Until(t.Expires) > 24*time.Hour {
-		return t.AccessToken
+		return t.AccessToken, nil
 	}
 	renewed, err := requestTokens(ctx, url.Values{
 		"grant_type":    {"refresh_token"},
 		"refresh_token": {t.RefreshToken},
 	})
-	if err != nil {
-		return ""
+	if errors.Is(err, errDiscordUnavailable) {
+		if time.Until(t.Expires) > time.Minute {
+			return t.AccessToken, nil
+		}
+		return "", err
+	} else if err != nil {
+		return "", nil
 	}
+	renewed.Pass = t.Pass
 	renewed.save()
-	return renewed.AccessToken
+	return renewed.AccessToken, nil
 }
 
 func forgetLogin() {
@@ -199,14 +217,18 @@ func requestTokens(ctx context.Context, form url.Values) (*discordTokens, error)
 	req.Header.Set("User-Agent", discordUserAgent)
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		return nil, errors.New("Unable to reach Discord")
+		return nil, errDiscordUnavailable
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode >= http.StatusInternalServerError || resp.StatusCode == http.StatusTooManyRequests {
+		return nil, errDiscordUnavailable
+	}
 	var t discordTokens
 	if resp.StatusCode != http.StatusOK ||
 		json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&t) != nil || t.AccessToken == "" {
 		return nil, fmt.Errorf("Discord refused the login (%s)", resp.Status)
 	}
+	t.Expires, t.ExpiresIn = time.Now().Add(time.Duration(t.ExpiresIn)*time.Second), 0
 	return &t, nil
 }
 

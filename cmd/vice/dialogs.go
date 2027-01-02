@@ -94,7 +94,9 @@ type ScenarioSelectionModalClient struct {
 	config      *Config
 }
 
-func (c *ScenarioSelectionModalClient) Title() string { return "New Simulation" }
+func (c *ScenarioSelectionModalClient) Title() string {
+	return util.Select(c.mgr.MayStartSessions(), "New Simulation", "Join a Session")
+}
 
 func (c *ScenarioSelectionModalClient) Opening() {
 	if c.simConfig == nil {
@@ -246,7 +248,6 @@ func (h *HostingModalClient) Draw() int {
 	}
 	if h.start.WaitingForLogin() {
 		imgui.Text("Log in with Discord in your browser to host.")
-		imgui.Text("Hosting needs the host role in the Discord server; joining sims doesn't.")
 	} else {
 		imgui.Text("Starting...")
 	}

@@ -1,0 +1,171 @@
+// cmd/vice/login.go
+// Copyright(c) vice contributors, licensed under the GNU Public License, Version 3.
+// SPDX: GPL-3.0-only
+
+package main
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"github.com/mmp/vice/gui"
+	"github.com/mmp/vice/hosting"
+	"github.com/mmp/vice/log"
+	"github.com/mmp/vice/platform"
+
+	"github.com/AllenDang/cimgui-go/imgui"
+	"github.com/pkg/browser"
+)
+
+// logIn shows the login window until the user has logged in to Discord with an
+// account that may use the program, and returns what they may do. It returns
+// nil if they quit instead.
+func logIn(p platform.Platform, lg *log.Logger) *hosting.Pass {
+	c := &LoginModalClient{lg: lg, cancel: func() {}}
+	d := gui.NewModalDialog(c, p)
+	gui.RunDialogEventLoop(p, ui.font, d, func() bool { return d.Closed() || p.ShouldStop() })
+	c.cancel()
+	if !d.Closed() {
+		return nil
+	}
+	return c.pass
+}
+
+type loginState int
+
+const (
+	loginChecking  loginState = iota // the saved login
+	loginNeeded                      // waiting for a click on "Log in"
+	loginInBrowser                   // waiting for the user to log in there
+	loginCanceling                   // until the login in the browser ends
+	loginRefused                     // the account may not use the program
+	loginFailed                      // e.g. since Discord is down
+)
+
+type loginResult struct {
+	pass hosting.Pass
+	err  error
+}
+
+// LoginModalClient is the login window.
+type LoginModalClient struct {
+	lg     *log.Logger
+	state  loginState
+	err    error // for loginNeeded, loginRefused, and loginFailed; may be nil
+	cancel context.CancelFunc
+	result chan loginResult
+	pass   *hosting.Pass
+}
+
+func (l *LoginModalClient) Title() string { return "vZJX Radar Training Sim" }
+
+func (l *LoginModalClient) Opening() { l.check() }
+
+// check checks the roles of the user who last logged in.
+func (l *LoginModalClient) check() {
+	l.run(loginChecking, 20*time.Second, hosting.CheckLogin)
+}
+
+func (l *LoginModalClient) logIn() {
+	l.run(loginInBrowser, 10*time.Minute, func(ctx context.Context) (hosting.Pass, error) {
+		return hosting.Login(ctx, browser.OpenURL)
+	})
+}
+
+func (l *LoginModalClient) run(state loginState, timeout time.Duration,
+	f func(context.Context) (hosting.Pass, error)) {
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	result := make(chan loginResult, 1)
+	l.state, l.err, l.cancel, l.result = state, nil, cancel, result
+	go func() {
+		defer l.lg.CatchAndReportCrash()
+		pass, err := f(ctx)
+		result <- loginResult{pass, err}
+	}()
+}
+
+// update goes to the next state if the check or the login is done.
+func (l *LoginModalClient) update() {
+	var r loginResult
+	select {
+	case r = <-l.result:
+	default:
+		return
+	}
+	l.cancel()
+
+	canceled := l.state == loginCanceling
+	l.err = r.err
+	switch {
+	case r.err == nil:
+		l.pass = &r.pass
+		l.lg.Info("logged in", "staff", r.pass.Staff)
+	case canceled, errors.Is(r.err, hosting.ErrLoginNeeded):
+		l.state, l.err = loginNeeded, nil
+	case errors.As(r.err, new(hosting.NotAllowedError)):
+		l.state = loginRefused
+	case l.state == loginChecking:
+		l.state = loginFailed
+	default:
+		l.state = loginNeeded
+	}
+}
+
+func (l *LoginModalClient) Buttons() []gui.DialogButton {
+	quit := gui.DialogButton{Text: "Quit"} // closes the window without a pass
+	again := func(text string, f func()) gui.DialogButton {
+		return gui.DialogButton{Text: text, Action: func() bool { f(); return false }}
+	}
+
+	if l.pass != nil {
+		return []gui.DialogButton{quit, {Text: "Continue"}}
+	}
+	switch l.state {
+	case loginNeeded:
+		return []gui.DialogButton{quit, again("Log in with Discord", l.logIn)}
+	case loginInBrowser:
+		return []gui.DialogButton{quit, again("Cancel", func() {
+			l.cancel()
+			l.state = loginCanceling
+		})}
+	case loginRefused:
+		return []gui.DialogButton{quit, again("Try another account", l.logIn)}
+	case loginFailed:
+		return []gui.DialogButton{quit, again("Try again", l.check)}
+	default:
+		return []gui.DialogButton{quit}
+	}
+}
+
+func (l *LoginModalClient) Draw() int {
+	if l.pass == nil {
+		l.update()
+	}
+	if l.pass != nil {
+		return 1 // go on without waiting for a click
+	}
+
+	imgui.Text("You must be a vZJX home or visiting controller to use this software.")
+	imgui.Text("You must be part of the vZJX Training Staff to start a session, solo or multi-controller.")
+	imgui.Text("")
+
+	if l.err != nil {
+		imgui.PushStyleColorVec4(imgui.ColText, imgui.Vec4{1, .5, .5, 1})
+		imgui.Text(l.err.Error())
+		imgui.PopStyleColor()
+	}
+	switch l.state {
+	case loginChecking:
+		imgui.Text("Checking your Discord login...")
+	case loginNeeded:
+		imgui.Text("Log in with the Discord account that you use in the vZJX server.")
+	case loginInBrowser:
+		imgui.Text("Log in with Discord in your browser, then come back here.")
+	case loginCanceling:
+		imgui.Text("Canceling...")
+	case loginRefused:
+		imgui.Text("On the Discord page, click \"Not you?\" to use another account.")
+	}
+	return -1
+}

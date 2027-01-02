@@ -53,7 +53,10 @@ func (e errRefused) Error() string { return string(e) }
 // is what it is waiting for.
 func Start(ctx context.Context, address string, tables *scenario.Tables, openBrowser func(url string) error,
 	waiting func(login bool), lg *log.Logger) (*Host, error) {
-	token := savedToken(ctx)
+	token, err := savedToken(ctx)
+	if err != nil {
+		return nil, err
+	}
 	for attempt := 0; ; attempt++ {
 		saved := token != ""
 		if !saved {

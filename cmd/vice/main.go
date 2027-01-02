@@ -362,7 +362,7 @@ func runListMaps(lg *log.Logger) error {
 func loadSavedSim(mgr *client.ConnectionManager, config *Config,
 	plat platform.Platform, lg *log.Logger) (*client.ControlClient, scope.Scope) {
 
-	if *resetSim || *starsRandoms {
+	if *resetSim || *starsRandoms || !mgr.MayStartSessions() {
 		return nil, nil
 	}
 
@@ -575,6 +575,12 @@ func runGUI(config *Config, configErr error, lg *log.Logger) error {
 		}
 	}
 	warnUnreadOverlayFiles(plat, lg)
+
+	pass := logIn(plat, lg)
+	if pass == nil {
+		return nil // quit
+	}
+	mgr.SetMayStartSessions(pass.MayStartSessions())
 
 	startBackgroundModelLoading(config, plat, lg)
 

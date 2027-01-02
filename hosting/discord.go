@@ -14,16 +14,26 @@ import (
 	"slices"
 )
 
-// Who may host: members of this Discord server with this role. Logins go
-// through this Discord application. None of these are secret.
+// Logins go through this Discord application, and what a user may do depends on
+// their roles in this Discord server. None of these are secret.
 const (
 	DiscordClientID = "1588588021991874662"
 	DiscordServerID = "1298723213597085696"
-	DiscordRoleID   = "1311423099761201282"
 
-	discordAPI       = "https://discord.com/api/v10"
+	homeRoleID     = "1311423099761201282"
+	visitingRoleID = "1311421420827312258"
+	staffRoleID    = "1311420865711444002"
+
+	// DiscordRoleID is the role that the relay requires of hosts.
+	DiscordRoleID = homeRoleID
+
 	discordUserAgent = "radar-training-sim/1.0"
 )
+
+var discordAPI = "https://discord.com/api/v10" // tests replace it
+
+// errDiscordUnavailable says nothing about the user: it is worth trying again.
+var errDiscordUnavailable = errors.New("Unable to check your role with Discord. Try again in a minute.")
 
 // errLogin starts the relay's reply to a token that Discord doesn't accept, for
 // which logging in again helps.
@@ -35,8 +45,24 @@ const errNoPermission = "You can't host: "
 // CheckDiscordRole returns the user that a Discord access token is for if they
 // may host. Otherwise, the error is one to show them.
 func CheckDiscordRole(ctx context.Context, token string) (User, error) {
-	errUnavailable := errors.New("Unable to check your role with Discord. Try again in a minute.")
+	user, roles, err := discordRoles(ctx, token)
+	if errors.Is(err, errNotMember) {
+		return user, fmt.Errorf(errNoPermission+"%s isn't in the Discord server", user.Name)
+	} else if err != nil {
+		return user, err
+	}
+	if !slices.Contains(roles, DiscordRoleID) {
+		return user, fmt.Errorf(errNoPermission+"%s doesn't have the host role in the Discord server", user.Name)
+	}
+	return user, nil
+}
 
+var errNotMember = errors.New("not in the Discord server")
+
+// discordRoles returns the user that a Discord access token is for and their
+// roles in the Discord server. The error is errNotMember, errDiscordUnavailable,
+// or errLogin.
+func discordRoles(ctx context.Context, token string) (User, []string, error) {
 	// A token that the user gave to some other application doesn't count.
 	var auth struct {
 		Application struct{ ID string }
@@ -44,35 +70,32 @@ func CheckDiscordRole(ctx context.Context, token string) (User, error) {
 	}
 	status, err := getDiscord(ctx, "/oauth2/@me", token, &auth)
 	if err != nil {
-		return User{}, errUnavailable
+		return User{}, nil, errDiscordUnavailable
 	} else if status == http.StatusUnauthorized {
-		return User{}, errors.New(errLogin)
+		return User{}, nil, errors.New(errLogin)
 	} else if status != http.StatusOK {
-		return User{}, errUnavailable
+		return User{}, nil, errDiscordUnavailable
 	}
 	user := User{ID: auth.User.ID, Name: auth.User.Username}
 	if auth.Application.ID != DiscordClientID || user.ID == "" {
-		return user, errors.New(errLogin)
+		return user, nil, errors.New(errLogin)
 	}
 
 	var member struct{ Roles []string }
 	status, err = getDiscord(ctx, "/users/@me/guilds/"+DiscordServerID+"/member", token, &member)
 	if err != nil {
-		return user, errUnavailable
+		return user, nil, errDiscordUnavailable
 	}
 	switch status {
 	case http.StatusOK:
 	case http.StatusNotFound:
-		return user, fmt.Errorf(errNoPermission+"%s isn't in the Discord server", user.Name)
+		return user, nil, errNotMember
 	case http.StatusUnauthorized, http.StatusForbidden:
-		return user, errors.New(errLogin)
+		return user, nil, errors.New(errLogin)
 	default:
-		return user, errUnavailable
+		return user, nil, errDiscordUnavailable
 	}
-	if !slices.Contains(member.Roles, DiscordRoleID) {
-		return user, fmt.Errorf(errNoPermission+"%s doesn't have the host role in the Discord server", user.Name)
-	}
-	return user, nil
+	return user, member.Roles, nil
 }
 
 func getDiscord(ctx context.Context, path, token string, result any) (int, error) {

@@ -150,7 +150,7 @@ func (c *NewSimConfiguration) DrawScenarioSelectionUI(p platform.Platform, confi
 
 	tableScale := util.Select(runtime.GOOS == "windows", p.DPIScale(), float32(1))
 	runningSims := c.mgr.RunningSims()
-	if imgui.BeginTableV("server", 2, 0, imgui.Vec2{tableScale * 500, 0}, 0.) {
+	if c.mgr.MayStartSessions() && imgui.BeginTableV("server", 2, 0, imgui.Vec2{tableScale * 500, 0}, 0.) {
 		imgui.TableNextRow()
 		imgui.TableNextColumn()
 		imgui.Text("Sim options:")
@@ -211,6 +211,14 @@ func (c *NewSimConfiguration) DrawScenarioSelectionUI(p platform.Platform, confi
 		imgui.Text("Some sims aren't listed since their hosts have a different version of vice.")
 		imgui.PopStyleColor()
 	}
+
+	if !c.mgr.MayStartSessions() && len(runningSims) == 0 {
+		c.selectedTCW, c.selectedTCPs = "", nil
+		imgui.Text("No session is running. Sessions show up here when a vZJX Training Staff member")
+		imgui.Text("starts one.")
+		return false
+	}
+
 	imgui.Separator()
 
 	// Helper types and functions for facility data access and formatting

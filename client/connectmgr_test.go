@@ -238,3 +238,18 @@ func TestOverlayAppliesToLocalSimsOnly(t *testing.T) {
 		t.Error("the remote server's scenarios aren't the local server's without an overlay")
 	}
 }
+
+// Users who aren't allowed to start sims can't start one in any way.
+func TestMayNotStartSessions(t *testing.T) {
+	cm := &ConnectionManager{}
+	lg := log.New(true, "error", t.TempDir())
+	if _, err := cm.LoadLocalSim(nil, "XX", lg); err != ErrMayNotStartSessions {
+		t.Errorf("LoadLocalSim: %v", err)
+	}
+	if err := cm.CreateNewSim(server.NewSimRequest{}, "XX", nil, lg); err != ErrMayNotStartSessions {
+		t.Errorf("CreateNewSim: %v", err)
+	}
+	if err := cm.StartHosting(nil, lg).Finish(); err != ErrMayNotStartSessions {
+		t.Errorf("StartHosting: %v", err)
+	}
+}
