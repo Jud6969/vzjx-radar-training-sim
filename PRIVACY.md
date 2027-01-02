@@ -9,13 +9,12 @@ The sim is for flight simulation only. It isn't affiliated with or endorsed by V
 ## What we receive
 
 - **From VATSIM, when you log in:** your name and VATSIM ID (CID). You type your password on VATSIM's website, and we never see it. We don't ask for your email address.
-- **From VATUSA:** whether you are on the vZJX roster as a home or visiting controller, and your staff roles there.
 
-We use this to decide whether you can use the sim and start sessions, and to keep the relay server secure.
+We use this to log you in, and to keep the relay server secure.
 
 ## What is kept, and where
 
-- **On your PC:** a login file with your name, CID, position (such as Home Controller or Mentor) and a login pass from our server. It is `%APPDATA%\ViceTesting\vatsim-login.json`. Your settings, saved sims and log files are in that folder too.
+- **On your PC:** a login file with your name, CID and a login pass from our server. It is `%APPDATA%\ViceTesting\vatsim-login.json`. Your settings, saved sims and log files are in that folder too.
 - **On our relay server:** a log of logins, refused requests, and sessions that were started or ended, with the name, CID and time. Old entries are deleted automatically when newer ones need the space.
 - **Not kept:** VATSIM's access token is used once to read your name and CID, and then discarded. IP addresses are used to limit connections, but the relay doesn't log them.
 

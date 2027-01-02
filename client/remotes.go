@@ -392,11 +392,6 @@ func (cm *ConnectionManager) SomeoneElseHosts() bool {
 func (cm *ConnectionManager) StartHosting(openBrowser func(url string) error, lg *log.Logger) *HostingStart {
 	ctx, cancel := context.WithCancel(context.Background())
 	s := &HostingStart{cm: cm, lg: lg, cancel: cancel, done: make(chan struct{})}
-	if !cm.mayStartSessions {
-		s.err = ErrMayNotStartSessions
-		close(s.done)
-		return s
-	}
 	scenarios := cm.scenarios(nil, lg)
 	if scenarios == nil {
 		s.err = ErrNoScenarioForSim

@@ -17,7 +17,7 @@ What it does with your data is in the [privacy policy](PRIVACY.md).
 ## What is different
 
 - **Multi-controller sims run on the host's PC.** Nothing runs until the host picks "Create a sim that others can join" in vice's New Simulation window. That starts the server inside vice and connects it to a relay server, so the host needs no open port. Others see the sim in the same window and join as usual.
-- **It needs a VATSIM login**, which it checks at every launch. Home and visiting controllers on the vZJX roster at VATUSA can join sessions. Only Training Staff can start them, solo or shared: controllers with the role INS, MTR, TA, ATM or DATM at ZJX, or listed under `VATSIM_STAFF` in the relay's settings. vice keeps the login in `%APPDATA%\ViceTesting\vatsim-login.json`. If the relay is down, a check from the last 24 hours counts.
+- **It needs a VATSIM login**, which it checks at every launch. This branch has no permissions: everyone with a VATSIM account can start and join sessions. vice keeps the login in `%APPDATA%\ViceTesting\vatsim-login.json`. If the relay is down, a check from the last 24 hours counts.
 - **Only one shared session runs at a time.** While someone hosts, nobody else can, and only the host can create its sim.
 - **Hosting stops** when the host quits vice, or 30 seconds after the last controller has left.
 - **It installs next to a normal vice**, as "vZJX Radar Training Sim", with its own settings folder (`%APPDATA%\ViceTesting`).
@@ -32,7 +32,7 @@ The code for this is in `hosting/`, `server/shared.go` and `client/remotes.go`.
 
 Logins go through the relay too, since VATSIM requires a secret that the program can't have. Its settings go in a file like `.env.example`: `.env` here for testing, and `/etc/vicerelay/vatsim.env` on the relay server, which only root should be able to read.
 
-The client comes from a VATSIM organization, with the redirect URL `http://localhost:47480/callback`. With the URL `https://auth-dev.vatsim.net` and a client from there, VATSIM's test accounts work instead: instructors and up are Training Staff, and observers to C3 can only join. Everyone knows their passwords, so only use that on a relay of your own, such as `go run ./cmd/vicerelay -listen 127.0.0.1:47401` with the program's `-server 127.0.0.1:47401` and that relay's key in `hosting/client.go`.
+The client comes from a VATSIM organization, with the redirect URL `http://localhost:47480/callback`. With the URL `https://auth-dev.vatsim.net` and a client from there, VATSIM's test accounts work instead. Everyone knows their passwords, so only use that on a relay of your own, such as `go run ./cmd/vicerelay -listen 127.0.0.1:47401` with the program's `-server 127.0.0.1:47401` and that relay's key in `hosting/client.go`.
 
 The relay's public key is in `hosting/client.go`, and a new installer is needed after a change to it. Its private key stays on the relay server, in `/var/lib/vicerelay`, and also signs the logins.
 

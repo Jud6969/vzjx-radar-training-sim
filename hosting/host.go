@@ -155,8 +155,7 @@ func (h *Host) serve(controllers <-chan ssh.NewChannel) {
 			var err error
 			if controllers, err = h.connect(h.ctx); err != nil {
 				h.lg.Warnf("reconnecting to the relay: %v", err)
-				if errors.As(err, new(errRefused)) || errors.As(err, new(NotAllowedError)) ||
-					errors.Is(err, ErrLoginNeeded) {
+				if errors.As(err, new(errRefused)) || errors.Is(err, ErrLoginNeeded) {
 					delay = refusedRetryDelay
 				}
 			}

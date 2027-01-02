@@ -19,9 +19,8 @@ import (
 	"github.com/pkg/browser"
 )
 
-// logIn shows the login window until the user has logged in to VATSIM with an
-// account that may use the program, and returns what they may do. It returns
-// nil if they quit instead. With otherAccount, VATSIM asks which account to use
+// logIn shows the login window until the user has logged in to VATSIM, and
+// returns who they are. It returns nil if they quit instead. With otherAccount, VATSIM asks which account to use
 // even if the browser is logged in there.
 func logIn(relayAddress string, otherAccount bool, p platform.Platform, r renderer.Renderer,
 	lg *log.Logger) *hosting.Pass {
@@ -44,11 +43,7 @@ func logIn(relayAddress string, otherAccount bool, p platform.Platform, r render
 
 // loggedInAs describes the user who is logged in.
 func loggedInAs() string {
-	s := "Logged in as " + ui.user.Name + " (" + ui.user.ID + ")"
-	if ui.user.Position != "" {
-		s += ", " + ui.user.Position
-	}
-	return s
+	return "Logged in as " + ui.user.Name + " (" + ui.user.ID + ")"
 }
 
 // leaveSession sets flag, which is ui.quit or ui.logOut, after asking the user
@@ -72,7 +67,6 @@ const (
 	loginNeeded                      // waiting for a click on "Log in"
 	loginInBrowser                   // waiting for the user to log in there
 	loginCanceling                   // until the login in the browser ends
-	loginRefused                     // the account may not use the program
 	loginFailed                      // e.g. since the relay is down
 )
 
@@ -87,7 +81,7 @@ type LoginModalClient struct {
 	otherAccount bool
 	lg           *log.Logger
 	state        loginState
-	err          error // for loginNeeded, loginRefused, and loginFailed; may be nil
+	err          error // for loginNeeded and loginFailed; may be nil
 	cancel       context.CancelFunc
 	result       chan loginResult
 	pass         *hosting.Pass
@@ -97,7 +91,7 @@ func (l *LoginModalClient) Title() string { return "vZJX Radar Training Sim" }
 
 func (l *LoginModalClient) Opening() { l.check() }
 
-// check checks the roles of the user who last logged in.
+// check checks the last login.
 func (l *LoginModalClient) check() {
 	l.run(loginChecking, 45*time.Second, func(ctx context.Context) (hosting.Pass, error) {
 		return hosting.CheckLogin(ctx, l.relayAddress)
@@ -137,11 +131,9 @@ func (l *LoginModalClient) update() {
 	switch {
 	case r.err == nil:
 		l.pass = &r.pass
-		l.lg.Info("logged in", "staff", r.pass.User.Staff)
+		l.lg.Info("logged in")
 	case canceled, errors.Is(r.err, hosting.ErrLoginNeeded):
 		l.state, l.err = loginNeeded, nil
-	case errors.As(r.err, new(hosting.NotAllowedError)):
-		l.state = loginRefused
 	case l.state == loginChecking:
 		l.state = loginFailed
 	default:
@@ -166,8 +158,6 @@ func (l *LoginModalClient) Buttons() []gui.DialogButton {
 			l.cancel()
 			l.state = loginCanceling
 		})}
-	case loginRefused:
-		return []gui.DialogButton{quit, again("Try another account", func() { l.logIn(true) })}
 	case loginFailed:
 		return []gui.DialogButton{quit, again("Try again", l.check)}
 	default:
@@ -183,8 +173,7 @@ func (l *LoginModalClient) Draw() int {
 		return 1 // go on without waiting for a click
 	}
 
-	imgui.Text("You must be a vZJX home or visiting controller to use this software.")
-	imgui.Text("You must be part of the vZJX Training Staff to start a session, solo or multi-controller.")
+	imgui.Text("You need a VATSIM account to use this software.")
 	imgui.Text("")
 
 	if l.err != nil {

@@ -31,11 +31,6 @@ const (
 
 	loginFileName = "vatsim-login.json"
 
-	// onlyStaffStartSessions is whether controllers who aren't Training Staff
-	// can only join sessions and not start any, not even for themselves. The
-	// relay requires Training Staff for shared ones either way.
-	onlyStaffStartSessions = true
-
 	// passLifetime is how long the last check of a login counts if the relay,
 	// or a server that it asks, can't be reached.
 	passLifetime = 24 * time.Hour
@@ -45,12 +40,6 @@ const (
 type Pass struct {
 	User    User
 	Checked time.Time
-}
-
-// MayStartSessions reports whether the user may start sessions, for themselves
-// or for others to join. Everyone with a pass may join them.
-func (p Pass) MayStartSessions() bool {
-	return p.User.Staff || !onlyStaffStartSessions
 }
 
 // savedLogin is the user's last login, as vice keeps it in a file.
@@ -109,8 +98,7 @@ func forgetLogin() {
 }
 
 // CheckLogin has the relay at address check the user's last login. It returns
-// ErrLoginNeeded if they have to log in, and a NotAllowedError if they may not
-// use the program. After any other error it is worth trying again.
+// ErrLoginNeeded if they have to log in. After any other error it is worth trying again.
 func CheckLogin(ctx context.Context, address string) (Pass, error) {
 	l := loadLogin()
 	if l == nil {
@@ -120,7 +108,7 @@ func CheckLogin(ctx context.Context, address string) (Pass, error) {
 	switch {
 	case err == nil:
 		return pass, nil
-	case errors.Is(err, ErrLoginNeeded), errors.As(err, new(NotAllowedError)):
+	case errors.Is(err, ErrLoginNeeded):
 		forgetLogin()
 	default:
 		if age := time.Since(l.Pass.Checked); age >= 0 && age < passLifetime {

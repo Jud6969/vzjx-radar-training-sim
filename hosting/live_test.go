@@ -41,27 +41,3 @@ func TestLive(t *testing.T) {
 		t.Fatal("made-up code worked")
 	}
 }
-
-// TestLiveRoster checks that the real VATUSA roster is as roster expects.
-func TestLiveRoster(t *testing.T) {
-	if os.Getenv("VICE_LIVE_RELAY") == "" {
-		t.Skip("VICE_LIVE_RELAY isn't set")
-	}
-	r := roster{url: rosterURL}
-	members, err := r.fetch(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	staff := 0
-	positions := make(map[string]int)
-	for _, m := range members {
-		positions[m.position]++
-		if m.staff {
-			staff++
-		}
-	}
-	if staff == 0 || staff == len(members) {
-		t.Error("the roles don't make sense")
-	}
-	t.Logf("%d controllers, %d of them Training Staff: %v", len(members), staff, positions)
-}

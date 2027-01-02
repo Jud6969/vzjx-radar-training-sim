@@ -5,8 +5,8 @@
 // Package hosting lets a vice run the multi-controller server for its own sims
 // and reach other people's. Both go through a relay: every vice makes an
 // outgoing SSH connection to it, so nobody needs an open port. A host asks the
-// relay to list it, which the relay allows only for Training Staff. Controllers ask for the list and open a channel to a
-// host, which the relay passes on to the host's vice. The relay also logs users in
+// relay to list it, which takes a VATSIM login.
+// Controllers ask for the list and open a channel to a host, which the relay passes on to the host's vice. The relay also logs users in
 // with VATSIM; see VATSIM.
 package hosting
 
@@ -48,7 +48,7 @@ type hostList struct {
 	Hosts []string // IDs
 }
 
-// loginReply is the relay's answer to a user who may use the program.
+// loginReply is the relay's answer to a user who logged in.
 type loginReply struct {
 	User  User
 	Token string // for next time
@@ -58,11 +58,10 @@ type loginReply struct {
 type refusal struct {
 	Message     string
 	LoginNeeded bool `json:",omitempty"`
-	NotAllowed  bool `json:",omitempty"`
 }
 
-// errRefused is the relay's reason for refusing a request if it is neither
-// ErrLoginNeeded nor a NotAllowedError.
+// errRefused is the relay's reason for refusing a request if it isn't
+// ErrLoginNeeded.
 type errRefused string
 
 func (e errRefused) Error() string { return string(e) }
@@ -71,7 +70,6 @@ func makeRefusal(err error) []byte {
 	b, _ := json.Marshal(refusal{
 		Message:     err.Error(),
 		LoginNeeded: errors.Is(err, ErrLoginNeeded),
-		NotAllowed:  errors.As(err, new(NotAllowedError)),
 	})
 	return b
 }
@@ -82,8 +80,6 @@ func parseRefusal(b []byte) error {
 		return errRefused("The relay server doesn't know this version of the sim. Get the latest one.")
 	} else if r.LoginNeeded {
 		return ErrLoginNeeded
-	} else if r.NotAllowed {
-		return NotAllowedError(r.Message)
 	}
 	return errRefused(r.Message)
 }

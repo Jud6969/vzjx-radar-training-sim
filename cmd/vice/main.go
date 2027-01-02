@@ -363,7 +363,7 @@ func runListMaps(lg *log.Logger) error {
 func loadSavedSim(mgr *client.ConnectionManager, config *Config,
 	plat platform.Platform, lg *log.Logger) (*client.ControlClient, scope.Scope) {
 
-	if *resetSim || *starsRandoms || !mgr.MayStartSessions() {
+	if *resetSim || *starsRandoms {
 		return nil, nil
 	}
 
@@ -586,7 +586,6 @@ func runGUI(config *Config, configErr error, lg *log.Logger) error {
 			return false
 		}
 		ui.user = pass.User
-		mgr.SetMayStartSessions(pass.MayStartSessions())
 
 		if c, arp := loadSavedSim(mgr, config, plat, lg); c != nil {
 			controlClient = c

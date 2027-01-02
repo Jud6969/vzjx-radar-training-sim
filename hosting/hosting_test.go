@@ -31,23 +31,23 @@ import (
 )
 
 // fakeAuthority lets tokens and codes that start with "ok" in, each as its own
-// user. They are Training Staff unless it is "ok student".
+// user.
 type fakeAuthority struct{}
 
 func (fakeAuthority) LoginURL() string { return vatsimSandboxURL + "/oauth/authorize?client_id=1" }
 
 func (fakeAuthority) LogIn(_ context.Context, code string) (User, string, error) {
 	if code == "stranger" {
-		return User{}, "", NotAllowedError("not on the roster")
+		return User{}, "", errUnavailable
 	}
-	return User{ID: code, Staff: true}, code, nil
+	return User{ID: code}, code, nil
 }
 
 func (fakeAuthority) Check(_ context.Context, token string) (User, string, error) {
 	if !strings.HasPrefix(token, "ok") {
 		return User{}, "", ErrLoginNeeded
 	}
-	return User{ID: token, Staff: token != "ok student"}, token + "+", nil
+	return User{ID: token}, token + "+", nil
 }
 
 // startRelay runs a relay with a fakeAuthority and returns its address.
@@ -280,9 +280,6 @@ func TestHost(t *testing.T) {
 
 	if _, err := start(t.Context(), address, "bad", tables, lg); !errors.Is(err, ErrLoginNeeded) {
 		t.Fatalf("bad token: got %v", err)
-	}
-	if _, err := start(t.Context(), address, "ok student", tables, lg); !errors.As(err, new(NotAllowedError)) {
-		t.Fatalf("not Training Staff: got %v", err)
 	}
 	h, err := start(t.Context(), address, "ok", tables, lg)
 	if err != nil {

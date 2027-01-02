@@ -12,7 +12,6 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
-	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
@@ -42,65 +41,26 @@ func makeVATSIM(t *testing.T) *VATSIM {
 
 func TestTokens(t *testing.T) {
 	v := makeVATSIM(t)
-	sign := func(v *VATSIM, rating string) string {
-		token, err := v.sign(User{ID: "1", Name: "Kennedy Steve", rating: rating})
+	sign := func(v *VATSIM, id string) string {
+		token, err := v.sign(User{ID: id, Name: "Kennedy Steve"})
 		if err != nil {
 			t.Fatal(err)
 		}
 		return token
 	}
 
-	for rating, want := range map[string]struct{ allowed, staff bool }{
-		"SUS": {false, false}, "": {false, false}, "OBS": {true, false}, "C1": {true, false}, "I1": {true, true},
-	} {
-		user, _, err := v.Check(t.Context(), sign(v, rating))
-		if !want.allowed {
-			if !errors.As(err, new(NotAllowedError)) {
-				t.Errorf("%q: %v", rating, err)
-			}
-		} else if err != nil || user.ID != "1" || user.Staff != want.staff {
-			t.Errorf("%q: %+v, %v", rating, user, err)
-		}
+	one, two := sign(v, "1"), sign(v, "2")
+	if user, token, err := v.Check(t.Context(), one); err != nil || user != (User{"1", "Kennedy Steve"}) || token != one {
+		t.Errorf("%+v, %q, %v", user, token, err)
 	}
 
-	staff, student := sign(v, "I1"), sign(v, "S1")
-	contents, sig, _ := strings.Cut(staff, ".")
-	studentContents, studentSig, _ := strings.Cut(student, ".")
-	for _, bad := range []string{"", ".", "x", contents, contents + ".", contents + "." + studentSig,
-		studentContents + "." + sig, sign(makeVATSIM(t), "I1")} {
+	contents, sig, _ := strings.Cut(one, ".")
+	contents2, sig2, _ := strings.Cut(two, ".")
+	for _, bad := range []string{"", ".", "x", contents, contents + ".", contents + "." + sig2,
+		contents2 + "." + sig, sign(makeVATSIM(t), "1")} {
 		if _, _, err := v.Check(t.Context(), bad); !errors.Is(err, ErrLoginNeeded) {
 			t.Errorf("%q: %v", bad, err)
 		}
-	}
-}
-
-func TestRoster(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		io.WriteString(w, `{"data": [
-			{"cid": 1, "membership": "home", "roles": []},
-			{"cid": 2, "membership": "visit", "roles": [{"facility": "ZMA", "role": "INS"}]},
-			{"cid": 3, "membership": "home", "roles": [{"facility": "ZJX", "role": "MTR"}]},
-			{"cid": 4, "membership": "home", "roles": [{"facility": "ZJX", "role": "ATM"}, {"facility": "ZJX", "role": "INS"}]},
-			{"cid": 5, "membership": "home", "roles": [{"facility": "ZJX", "role": "WM"}]}]}`)
-	}))
-	defer srv.Close()
-	v := makeVATSIM(t)
-	v.config.URL, v.config.Staff, v.roster.url = vatsimURL, []string{"5", "6"}, srv.URL
-
-	for id, want := range map[string]User{
-		"1": {Position: "Home Controller"},
-		"2": {Position: "Visiting Controller"},
-		"3": {Position: "Mentor", Staff: true},
-		"4": {Position: "Instructor", Staff: true},
-		"5": {Position: "Home Controller", Staff: true},
-	} {
-		user := User{ID: id}
-		if err := v.checkRoster(t.Context(), &user); err != nil || user.Position != want.Position || user.Staff != want.Staff {
-			t.Errorf("%+v, %v", user, err)
-		}
-	}
-	if err := v.checkRoster(t.Context(), &User{ID: "6"}); !errors.As(err, new(NotAllowedError)) {
-		t.Errorf("not on the roster: %v", err)
 	}
 }
 
@@ -142,11 +102,11 @@ func TestLogin(t *testing.T) {
 	if _, err := CheckLogin(t.Context(), address); !errors.Is(err, ErrLoginNeeded) {
 		t.Fatalf("no login: %v", err)
 	}
-	if _, err := Login(t.Context(), address, false, fakeBrowser(t, "stranger")); !errors.As(err, new(NotAllowedError)) {
+	if _, err := Login(t.Context(), address, false, fakeBrowser(t, "stranger")); err == nil {
 		t.Errorf("stranger: %v", err)
 	}
 	pass, err := Login(t.Context(), address, false, fakeBrowser(t, "ok1"))
-	if err != nil || pass.User.ID != "ok1" || !pass.MayStartSessions() {
+	if err != nil || pass.User.ID != "ok1" {
 		t.Fatalf("%+v, %v", pass, err)
 	}
 
@@ -160,10 +120,6 @@ func TestLogin(t *testing.T) {
 		}
 	}
 
-	(&savedLogin{Token: "ok student"}).save()
-	if pass, err := CheckLogin(t.Context(), address); err != nil || pass.MayStartSessions() {
-		t.Errorf("student: %+v, %v", pass, err)
-	}
 	(&savedLogin{Token: "expired", Pass: Pass{Checked: time.Now()}}).save()
 	if _, err := CheckLogin(t.Context(), address); !errors.Is(err, ErrLoginNeeded) || loadLogin() != nil {
 		t.Errorf("expired: %v, still saved: %v", err, loadLogin() != nil)
@@ -177,9 +133,9 @@ func TestCheckLoginRelayDown(t *testing.T) {
 		age time.Duration
 		ok  bool
 	}{{time.Hour, true}, {25 * time.Hour, false}, {-time.Hour, false}} {
-		(&savedLogin{Token: "ok", Pass: Pass{User: User{Staff: true}, Checked: time.Now().Add(-tc.age)}}).save()
+		(&savedLogin{Token: "ok", Pass: Pass{User: User{ID: "1"}, Checked: time.Now().Add(-tc.age)}}).save()
 		pass, err := CheckLogin(t.Context(), "127.0.0.1:1")
-		if (err == nil) != tc.ok || pass.User.Staff != tc.ok {
+		if (err == nil) != tc.ok || (pass.User.ID == "1") != tc.ok {
 			t.Errorf("checked %v ago: %+v, %v", tc.age, pass, err)
 		}
 		if loadLogin() == nil {
@@ -205,8 +161,7 @@ func TestLoginCanceled(t *testing.T) {
 func TestParseVATSIMConfig(t *testing.T) {
 	c, err := ParseVATSIMConfig([]byte("\ufeff# comment\r\nVATSIM_URL=https://auth.vatsim.net/\r\n\r\n" +
 		"VATSIM_CLIENT_ID = 12\r\nVATSIM_CLIENT_SECRET=\"a=b#c\"\r\nVATSIM_STAFF=1, 2,3\r\n"))
-	if err != nil || c.URL != vatsimURL || c.ClientID != "12" || c.ClientSecret != "a=b#c" ||
-		strings.Join(c.Staff, " ") != "1 2 3" {
+	if err != nil || c.URL != vatsimURL || c.ClientID != "12" || c.ClientSecret != "a=b#c" {
 		t.Errorf("%+v, %v", c, err)
 	}
 	for _, bad := range []string{"my-secret", "VATSIM_CLIENTID=1"} {

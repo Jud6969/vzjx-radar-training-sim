@@ -28,8 +28,8 @@ const (
 	handshakeTimeout   = 10 * time.Second
 )
 
-// Authority logs users in. Its errors are for the user: ErrLoginNeeded, a
-// NotAllowedError, or a problem that may pass. VATSIM is the real one.
+// Authority logs users in. Its errors are for the user: ErrLoginNeeded
+// or a problem that may pass. VATSIM is the real one.
 type Authority interface {
 	LoginURL() string
 	LogIn(ctx context.Context, code string) (user User, token string, err error)
@@ -148,9 +148,6 @@ func (r *Relay) serveConn(c net.Conn) {
 				continue
 			}
 			user, _, err := r.check(req.Type, string(req.Payload))
-			if err == nil && !user.Staff {
-				err = NotAllowedError("Only vZJX Training Staff can start sessions")
-			}
 			if err == nil {
 				hostID, err = r.addHost(conn, user)
 			}
@@ -182,7 +179,7 @@ func (r *Relay) check(request, payload string) (User, string, error) {
 	if err != nil {
 		r.lg.Info("refused", "request", request, "user", user.ID, "name", user.Name, "reason", err)
 	} else if request == loginRequest {
-		r.lg.Info("logged in", "user", user.ID, "name", user.Name, "staff", user.Staff)
+		r.lg.Info("logged in", "user", user.ID, "name", user.Name)
 	}
 	return user, token, err
 }
