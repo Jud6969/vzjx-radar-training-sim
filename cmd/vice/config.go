@@ -262,7 +262,8 @@ func writeFileAtomic(fn string, b []byte) error {
 }
 
 // SaveAtExit records the window layout and imgui settings and saves the
-// configuration. If saveSim is set, it also saves the running sim. Vice
+// configuration. If saveSim is set, it also saves the running sim. If the user
+// isn't in a sim, it keeps the one that was saved before. Vice
 // exits right after, so a failure is shown in a dialog that the user
 // dismisses before this returns.
 func (c *Config) SaveAtExit(platform platform.Platform, client *client.ControlClient, saveSim bool,
@@ -281,6 +282,9 @@ func (c *Config) SaveAtExit(platform platform.Platform, client *client.ControlCl
 
 	if err := c.Save(lg); err != nil {
 		ShowBlockingErrorDialog(platform, lg, "Error saving configuration file: %v", err)
+	}
+	if client == nil {
+		return
 	}
 	if err := writeSavedSim(savedSimFilePath(lg), simJSON); err != nil {
 		ShowBlockingErrorDialog(platform, lg, "Error saving the simulation: %v", err)

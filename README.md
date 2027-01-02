@@ -13,11 +13,11 @@ The source code of each release is in this repo, under the tag of the same name.
 ## What is different
 
 - **Multi-controller sims run on the host's PC.** Nothing runs until the host picks "Create a sim that others can join" in vice's New Simulation window. That starts the server inside vice and connects it to a relay server, so the host needs no open port. Others see the sim in the same window and join as usual.
-- **Hosting needs a Discord role.** The host logs in to Discord in their browser, and the relay checks with Discord that they have the host role each time they start a session. vice keeps the login in `%APPDATA%\ViceTesting\discord-login.json`. Joining needs no login.
+- **Hosting needs a Discord role.** The host logs in to Discord in their browser, and the relay checks with Discord that they have the host role each time they start a session. vice keeps the login in `%APPDATA%\ViceTesting\discord-login.json`. The program itself also needs a Discord login, which it checks at every launch: vZJX home and visiting controllers can join sessions, and only Training Staff can start them, solo or shared.
 - **Only one shared session runs at a time.** While someone hosts, nobody else can, and only the host can create its sim.
 - **Hosting stops** when the host quits vice, or 30 seconds after the last controller has left.
 - **It installs next to a normal vice**, as "vZJX Radar Training Sim", with its own settings folder (`%APPDATA%\ViceTesting`).
-- Weather still comes from the official vice server, and the resource files from vice's own storage. Everything else that vice sends to a server goes to the host.
+- Weather still comes from the official vice server, and the resource files from vice's own storage. It sends no voice recordings, flight records, crash reports or Discord activity to anyone.
 - It doesn't offer updates to official vice releases.
 
 The code for this is in `hosting/`, `server/shared.go` and `client/remotes.go`.
@@ -26,7 +26,7 @@ The code for this is in `hosting/`, `server/shared.go` and `client/remotes.go`.
 
 `cmd/vicerelay` runs on the relay server as the service `vicerelay`, and only needs TCP port 47400 open. `cmd/vicerelay/deploy.sh root@server` builds and installs it. Its log (`journalctl -u vicerelay`) shows who hosted and who was refused.
 
-The Discord application, server and role are set in `hosting/discord.go`, and the relay's public key in `hosting/client.go`. The relay needs deploying again after a change to the first, and a new installer after a change to either. The relay's private key stays on the relay server, in `/var/lib/vicerelay`.
+The Discord application, server and roles are set in `hosting/discord.go`, and the relay's public key in `hosting/client.go`. The relay needs deploying again after a change to the first, and a new installer after a change to either. The relay's private key stays on the relay server, in `/var/lib/vicerelay`.
 
 ## Building
 

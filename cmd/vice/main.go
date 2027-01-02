@@ -685,7 +685,8 @@ func runGUI(config *Config, configErr error, lg *log.Logger) error {
 			break
 		}
 
-		if plat.ShouldStop() && !hasActiveModalDialogs() {
+		// Without a sim, the dialog for choosing one is always up.
+		if plat.ShouldStop() && (!hasActiveModalDialogs() || controlClient == nil) {
 			// Do this while we're still running the event loop.
 			if fuzzController != nil {
 				fuzzController.PrintStatistics()

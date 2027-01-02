@@ -2,19 +2,19 @@
 
 Goal: training staff host private sessions, students join, and it replaces sweatboxes for approach and center training. Steps run easiest first, unless a later one depends on them. Nothing here is built yet unless it says so.
 
-## Step 1: Only ZJX, F11, DAB, JAX and SAV (easy)
+## Step 1: Only ZJX, F11, DAB, JAX and SAV (done, in the next build)
 - **Keep 18 scenario files:** 14 for ZJX (60 scenarios), plus F11 (19), DAB (2), JAX (4) and SAV (4). Remove the other 150, with their briefs and video maps.
 - **Keep every facility configuration file,** because ZJX hands off to neighbors, plus shared data like airports and voices.
 - I tried loading just these five: all 89 scenarios loaded with no errors.
 
-## Step 1b: Remove emergency aircraft (easy)
+## Step 1b: Remove emergency aircraft (done, in the next build)
 - Take out the emergency rate slider, the manual emergency button, the emergency events file and the code that runs them.
 - No aircraft will declare an emergency, whether at random or on request.
 - Saved sims and scenario files that still mention an emergency rate keep loading; the setting is ignored.
 - **Stays:** the scope's own alerts for 7500, 7600 and 7700, since those are part of STARS and ERAM, and ordinary go-arounds.
 - Before removing anything, check that no other feature uses the same code. Then run the tests and a sim to confirm none appear.
 
-## Step 1c: Developer mode (easy)
+## Step 1c: Developer mode (done, in the next build)
 - One checkbox in Settings, **off by default**. It's saved per PC, and turning it off hides everything below and stops anything still active.
 - **Aircraft internals:** the `?` command that copies an aircraft's full internal data, and the summary shown when you hover over an aircraft while paused.
 - **Scope drawing commands:** `.ROUTE`, `.DRAWROUTE`, `.BOUNDS`, `.VFR`, `.WIND` and the ERAM debugging shortcut (Ctrl+Shift+G).
@@ -24,7 +24,7 @@ Goal: training staff host private sessions, students join, and it replaces sweat
 - In a shared session, students can't use the aircraft internals even with developer mode on, since they show what a pilot will do next.
 - Crash logs and startup options stay as they are, since they don't show in the app.
 
-## Step 1d: Settings cleanup (easy)
+## Step 1d: Settings cleanup (done, in the next build)
 - **Remove "Update Discord activity status",** with its first-run question and the code that reports your status to Discord. The Discord login for hosting is separate and stays.
 - **Remove "Send voice recordings and flight records to the vice server",** with its first-run question and all the code that sends them. Today these go to whoever hosts the session, not to the official vice server.
 - Crash reports also stop going to the host. They're still saved in the log folder on your own PC.
@@ -36,7 +36,7 @@ Goal: training staff host private sessions, students join, and it replaces sweat
 ## Step 1e: Rename to "vZJX Radar Training Sim (vice)" (done, in the next build)
 - New name, icon and GitHub repo name are in. They show up in the app after the next build.
 
-## Step 1f: Discord login to open the program (easy to medium)
+## Step 1f: Discord login to open the program (done, in the next build)
 - **First launch:** after the notice, a "Log in with Discord" window appears. Nothing else opens until it's done: no menu, no solo play and no saved sim.
 - **The window says:** "You must be a vZJX home or visiting controller to use this software. You must be part of the vZJX Training Staff to start a session, solo or multi-controller."
 - **Who gets in:** vZJX home and visiting controllers, checked by their Discord roles. Training Staff get in too, even without either. Only Training Staff can start anything (step 2).
