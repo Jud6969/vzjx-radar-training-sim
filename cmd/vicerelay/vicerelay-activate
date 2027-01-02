@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Runs on the relay server: starts the relay with the settings in
 # /etc/vicerelay/vatsim.env, and with the new version if deploy.sh left one. If
-# that fails, the version that ran before comes back.
+# that fails, the version that ran before comes back. VATSIM's test site needs
+# the option --test.
 set -euo pipefail
 env=/etc/vicerelay/vatsim.env
 unit=/etc/systemd/system/vicerelay.service
@@ -14,8 +15,12 @@ for name in VATSIM_URL VATSIM_CLIENT_ID VATSIM_CLIENT_SECRET; do
   fi
 done
 if grep -Eq '^VATSIM_URL=.*auth-dev' "$env"; then
-  echo "VATSIM_URL is the test site, where anyone can log in as Training Staff. Use https://auth.vatsim.net"
-  exit 1
+  if [ "${1:-}" != --test ]; then
+    echo "VATSIM_URL is the test site, where anyone can log in as Training Staff."
+    echo "To test with it, run: vicerelay-activate --test"
+    exit 1
+  fi
+  echo "Testing: change VATSIM_URL to https://auth.vatsim.net before real users get the program."
 fi
 chmod 600 "$env"
 
