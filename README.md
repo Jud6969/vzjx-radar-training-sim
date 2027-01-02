@@ -24,7 +24,7 @@ The code for this is in `hosting/`, `server/shared.go` and `client/remotes.go`.
 
 ## Relay server
 
-`cmd/vicerelay` runs on the relay server as the service `vicerelay`, and only needs TCP port 47400 open. `cmd/vicerelay/deploy.sh root@server` builds and installs it. Its log (`journalctl -u vicerelay`) shows who hosted and who was refused.
+`cmd/vicerelay` runs on the relay server as the service `vicerelay`, and only needs TCP port 47400 open. `cmd/vicerelay/deploy.sh root@server` builds it and copies it there, and `vicerelay-activate`, run on the server, starts it. Run that after a change to its settings too. Its log (`journalctl -u vicerelay`) shows who hosted and who was refused.
 
 Logins go through the relay too, since VATSIM requires a secret that the program can't have. Its settings go in a file like `.env.example`: `.env` here for testing, and `/etc/vicerelay/vatsim.env` on the relay server, which only root should be able to read.
 

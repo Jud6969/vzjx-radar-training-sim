@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# Runs on the relay server: starts the relay with the settings in
+# /etc/vicerelay/vatsim.env, and with the new version if deploy.sh left one. If
+# that fails, the version that ran before comes back.
+set -euo pipefail
+env=/etc/vicerelay/vatsim.env
+unit=/etc/systemd/system/vicerelay.service
+cd /opt/vicerelay
+
+for name in VATSIM_URL VATSIM_CLIENT_ID VATSIM_CLIENT_SECRET; do
+  if ! grep -Eq "^$name=[^[:space:]]" "$env"; then
+    echo "$name is empty. Fill it in with: nano $env"
+    exit 1
+  fi
+done
+if grep -Eq '^VATSIM_URL=.*auth-dev' "$env"; then
+  echo "VATSIM_URL is the test site, where anyone can log in as Training Staff. Use https://auth.vatsim.net"
+  exit 1
+fi
+chmod 600 "$env"
+
+restart() {
+  systemctl daemon-reload
+  systemctl restart vicerelay || true
+  sleep 2
+  systemctl is-active -q vicerelay
+}
+
+new=
+if [ -e vicerelay.new ]; then
+  new=1
+  if [ -e vicerelay ]; then cp -p vicerelay vicerelay.old; fi
+  if [ -e "$unit" ]; then cp -p "$unit" vicerelay.service.old; fi
+  cp vicerelay.new vicerelay.tmp && chmod 755 vicerelay.tmp && mv vicerelay.tmp vicerelay
+  cp vicerelay.service.new "$unit"
+fi
+if restart; then
+  if [ -n "$new" ]; then rm -f vicerelay.new vicerelay.service.new; fi
+  systemctl enable -q vicerelay
+  echo "The relay is running."
+  exit 0
+fi
+
+echo "The relay didn't start:"
+journalctl -u vicerelay -n 5 --no-pager -o cat
+if [ -n "$new" ] && [ -e vicerelay.old ] && [ -e vicerelay.service.old ]; then
+  cp -p vicerelay.old vicerelay.tmp && mv vicerelay.tmp vicerelay
+  cp -p vicerelay.service.old "$unit"
+  if restart; then echo "The version that ran before is running again."; fi
+fi
+exit 1
