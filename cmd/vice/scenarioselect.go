@@ -150,7 +150,7 @@ func (c *NewSimConfiguration) DrawScenarioSelectionUI(p platform.Platform, confi
 
 	tableScale := util.Select(runtime.GOOS == "windows", p.DPIScale(), float32(1))
 	runningSims := c.mgr.RunningSims()
-	if c.mgr.MayStartSessions() && imgui.BeginTableV("server", 2, 0, imgui.Vec2{tableScale * 500, 0}, 0.) {
+	if imgui.BeginTableV("server", 2, 0, imgui.Vec2{tableScale * 500, 0}, 0.) {
 		imgui.TableNextRow()
 		imgui.TableNextColumn()
 		imgui.Text("Sim options:")
@@ -171,18 +171,25 @@ func (c *NewSimConfiguration) DrawScenarioSelectionUI(p platform.Platform, confi
 		imgui.TableNextRow()
 		imgui.TableNextColumn()
 		imgui.TableNextColumn()
-		hosted := c.mgr.SomeoneElseHosts()
-		if hosted {
+		var mayNotHost string
+		if !c.mgr.MayHost() {
+			mayNotHost = "(staff only)"
+		} else if c.mgr.SomeoneElseHosts() {
+			mayNotHost = "(in use)"
+		}
+		if mayNotHost != "" {
 			imgui.BeginDisabled()
 			if c.newSimType == NewSimCreateRemote {
 				c.newSimType = NewSimCreateLocal
+				c.selectedServer = c.mgr.LocalServer
+				c.SetScenarioByName(c.Facility, c.ScenarioName)
 			}
 		}
 		doButton(NewSimCreateRemote, nil)
-		if hosted {
+		if mayNotHost != "" {
 			imgui.EndDisabled()
 			imgui.SameLine()
-			imgui.Text("(someone is already hosting)")
+			imgui.Text(mayNotHost)
 		}
 
 		imgui.TableNextRow()
@@ -210,13 +217,6 @@ func (c *NewSimConfiguration) DrawScenarioSelectionUI(p platform.Platform, confi
 		imgui.PushStyleColorVec4(imgui.ColText, imgui.Vec4{1, .8, .4, 1})
 		imgui.Text("Some sims aren't listed since their hosts have a different version of vice.")
 		imgui.PopStyleColor()
-	}
-
-	if !c.mgr.MayStartSessions() && len(runningSims) == 0 {
-		c.selectedTCW, c.selectedTCPs = "", nil
-		imgui.Text("No session is running. Sessions show up here when a vZJX Training Staff member")
-		imgui.Text("starts one.")
-		return false
 	}
 
 	imgui.Separator()

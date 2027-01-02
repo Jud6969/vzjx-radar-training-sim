@@ -184,7 +184,7 @@ func (l *LoginModalClient) Draw() int {
 	}
 
 	imgui.Text("You must be a vZJX home or visiting controller to use this software.")
-	imgui.Text("You must be part of the vZJX Training Staff to start a session, solo or multi-controller.")
+	imgui.Text("You must be part of the vZJX Training Staff to start a multi-controller session.")
 	imgui.Text("")
 
 	if l.err != nil {

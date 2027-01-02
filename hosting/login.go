@@ -31,11 +31,6 @@ const (
 
 	loginFileName = "vatsim-login.json"
 
-	// onlyStaffStartSessions is whether controllers who aren't Training Staff
-	// can only join sessions and not start any, not even for themselves. The
-	// relay requires Training Staff for shared ones either way.
-	onlyStaffStartSessions = true
-
 	// passLifetime is how long the last check of a login counts if the relay,
 	// or a server that it asks, can't be reached.
 	passLifetime = 24 * time.Hour
@@ -47,11 +42,10 @@ type Pass struct {
 	Checked time.Time
 }
 
-// MayStartSessions reports whether the user may start sessions, for themselves
-// or for others to join. Everyone with a pass may join them.
-func (p Pass) MayStartSessions() bool {
-	return p.User.Staff || !onlyStaffStartSessions
-}
+// MayHost reports whether the user may start sessions that others can join,
+// which the relay checks too. Everyone with a pass may join those, and start
+// sessions for themselves.
+func (p Pass) MayHost() bool { return p.User.Staff }
 
 // savedLogin is the user's last login, as vice keeps it in a file.
 type savedLogin struct {

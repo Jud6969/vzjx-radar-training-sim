@@ -146,7 +146,7 @@ func TestLogin(t *testing.T) {
 		t.Errorf("stranger: %v", err)
 	}
 	pass, err := Login(t.Context(), address, false, fakeBrowser(t, "ok1"))
-	if err != nil || pass.User.ID != "ok1" || !pass.MayStartSessions() {
+	if err != nil || pass.User.ID != "ok1" || !pass.MayHost() {
 		t.Fatalf("%+v, %v", pass, err)
 	}
 
@@ -161,7 +161,7 @@ func TestLogin(t *testing.T) {
 	}
 
 	(&savedLogin{Token: "ok student"}).save()
-	if pass, err := CheckLogin(t.Context(), address); err != nil || pass.MayStartSessions() {
+	if pass, err := CheckLogin(t.Context(), address); err != nil || pass.MayHost() {
 		t.Errorf("student: %+v, %v", pass, err)
 	}
 	(&savedLogin{Token: "expired", Pass: Pass{Checked: time.Now()}}).save()

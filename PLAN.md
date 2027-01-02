@@ -40,8 +40,8 @@ Goal: training staff host private sessions, students join, and it replaces sweat
 
 ## Step 1f: VATSIM login to open the program (built, needs VATSIM's approval before release)
 - **First launch:** after the notice, a "Log in with VATSIM" window appears. Nothing else opens until it's done: no menu, no solo play and no saved sim.
-- **The window says:** "You must be a vZJX home or visiting controller to use this software. You must be part of the vZJX Training Staff to start a session, solo or multi-controller."
-- **Who gets in:** home and visiting controllers on VATUSA's vZJX roster. Only Training Staff can start anything: roles INS, MTR, TA, ATM or DATM at ZJX, or a CID that we add by hand.
+- **The window says:** "You must be a vZJX home or visiting controller to use this software. You must be part of the vZJX Training Staff to start a multi-controller session."
+- **Who gets in:** home and visiting controllers on VATUSA's vZJX roster. They can all practice solo and join sessions. Only Training Staff can start shared ones: roles INS, MTR, TA, ATM or DATM at ZJX, or a CID that we add by hand.
 - **Before release:** vZJX needs a VATSIM organization and an approved login key. The test accounts only work on a private test relay.
 - **What others see:** home and visiting controllers get a join screen only. They can't create a session, play solo or open a saved sim.
 - **Everyone else** sees why they were refused, with "Try another account" and "Quit".
@@ -49,9 +49,8 @@ Goal: training staff host private sessions, students join, and it replaces sweat
 - **If VATSIM, VATUSA or the internet is down,** a check that passed in the last 24 hours still counts.
 
 ## Step 2: Roles (medium)
-- **Training Staff:** the only people who can start sessions, **solo or multi-controller**, sign in as instructor or publish scenarios.
-- **Home and visiting controllers:** can only join. The home role stops being the hosting role.
-- **No solo practice for students, on purpose:** a lot is still missing from the sim, so using it without official supervision could teach bad habits. Features added later may change this, so who can play solo is one setting in the code that's easy to switch.
+- **Training Staff:** the only people who can start shared sessions, sign in as instructor or publish scenarios.
+- **Home and visiting controllers:** can practice solo and join shared sessions (done, in the next build).
 - **Everyone else:** asks to join and waits for approval (step 3).
 - **Everyone logs in with VATSIM,** not just hosts and instructors, and has to be on the vZJX roster. Step 1f makes that part of opening the program.
 - The Linode checks the instructor's role and tells the host's vice, so an edited app can't fake it.

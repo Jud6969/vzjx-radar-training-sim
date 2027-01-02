@@ -239,17 +239,10 @@ func TestOverlayAppliesToLocalSimsOnly(t *testing.T) {
 	}
 }
 
-// Users who aren't allowed to start sims can't start one in any way.
-func TestMayNotStartSessions(t *testing.T) {
+// Users who aren't Training Staff can't host.
+func TestMayNotHost(t *testing.T) {
 	cm := &ConnectionManager{}
-	lg := log.New(true, "error", t.TempDir())
-	if _, err := cm.LoadLocalSim(nil, "XX", lg); err != ErrMayNotStartSessions {
-		t.Errorf("LoadLocalSim: %v", err)
-	}
-	if err := cm.CreateNewSim(server.NewSimRequest{}, "XX", nil, lg); err != ErrMayNotStartSessions {
-		t.Errorf("CreateNewSim: %v", err)
-	}
-	if err := cm.StartHosting(nil, lg).Finish(); err != ErrMayNotStartSessions {
+	if err := cm.StartHosting(nil, log.New(true, "error", t.TempDir())).Finish(); err != ErrMayNotHost {
 		t.Errorf("StartHosting: %v", err)
 	}
 }

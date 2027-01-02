@@ -58,20 +58,20 @@ type ConnectionManager struct {
 	onNewClient func(*ControlClient)
 	onError     func(error)
 
-	// mayStartSessions is whether the user may start sims and not only join
-	// those of others; see hosting.Pass.
-	mayStartSessions bool
+	// mayHost is whether the user may start sims that others can join; see
+	// hosting.Pass.
+	mayHost bool
 }
 
-// ErrMayNotStartSessions is why a user can't start a sim.
-var ErrMayNotStartSessions = errors.New("Only vZJX Training Staff can start sessions")
+// ErrMayNotHost is why a user can't start a sim that others can join.
+var ErrMayNotHost = errors.New("Only vZJX Training Staff can start sessions that others can join")
 
-// SetMayStartSessions sets whether the user may start sims, alone or with
-// others. Until it is called they may not.
-func (cm *ConnectionManager) SetMayStartSessions(may bool) { cm.mayStartSessions = may }
+// SetMayHost sets whether the user may start sims that others can join. Until
+// it is called they may not.
+func (cm *ConnectionManager) SetMayHost(may bool) { cm.mayHost = may }
 
-// MayStartSessions reports whether the user may start sims.
-func (cm *ConnectionManager) MayStartSessions() bool { return cm.mayStartSessions }
+// MayHost reports whether the user may start sims that others can join.
+func (cm *ConnectionManager) MayHost() bool { return cm.mayHost }
 
 func MakeServerManager(relayAddress string, ttsEnabled func() bool, lg *log.Logger,
 	onNewClient func(*ControlClient), onError func(error)) (*ConnectionManager, util.ErrorLogger) {
@@ -92,11 +92,10 @@ func MakeServerManager(relayAddress string, ttsEnabled func() bool, lg *log.Logg
 func MakeLocalServerManager(ttsEnabled func() bool, lg *log.Logger,
 	onNewClient func(*ControlClient), onError func(error)) (*ConnectionManager, util.ErrorLogger) {
 	cm := &ConnectionManager{
-		localOnly:        true,
-		mayStartSessions: true,
-		ttsEnabled:       ttsEnabled,
-		onNewClient:      onNewClient,
-		onError:          onError,
+		localOnly:   true,
+		ttsEnabled:  ttsEnabled,
+		onNewClient: onNewClient,
+		onError:     onError,
 	}
 	errorLogger := cm.launchLocalServer("", lg)
 	return cm, errorLogger
@@ -142,9 +141,6 @@ func (cm *ConnectionManager) launchLocalServer(serverAddress string, lg *log.Log
 }
 
 func (cm *ConnectionManager) LoadLocalSim(s *sim.Sim, initials string, lg *log.Logger) (*ControlClient, error) {
-	if !cm.mayStartSessions {
-		return nil, ErrMayNotStartSessions
-	}
 	if cm.LocalServer == nil {
 		return nil, errors.New("no local server to run the sim")
 	}
@@ -167,9 +163,6 @@ func (cm *ConnectionManager) LoadLocalSim(s *sim.Sim, initials string, lg *log.L
 }
 
 func (cm *ConnectionManager) CreateNewSim(config server.NewSimRequest, initials string, srv *Server, lg *log.Logger) error {
-	if !cm.mayStartSessions {
-		return ErrMayNotStartSessions
-	}
 
 	var result server.NewSimResult
 	if err := srv.CallWithTimeout(server.NewSimRPC, config, &result); err != nil {

@@ -118,9 +118,6 @@ func MakeNewSimConfiguration(mgr *client.ConnectionManager, defaultFacility *str
 	} else {
 		c.SetFacility(*defaultFacility)
 	}
-	if !mgr.MayStartSessions() {
-		c.newSimType, c.selectedServer = NewSimJoinRemote, nil
-	}
 
 	return c
 }

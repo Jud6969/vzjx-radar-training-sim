@@ -95,7 +95,7 @@ type ScenarioSelectionModalClient struct {
 }
 
 func (c *ScenarioSelectionModalClient) Title() string {
-	return util.Select(c.mgr.MayStartSessions(), "New Simulation", "Join a Session")
+	return "New Simulation"
 }
 
 func (c *ScenarioSelectionModalClient) Opening() {
