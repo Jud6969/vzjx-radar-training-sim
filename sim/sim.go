@@ -103,6 +103,10 @@ type Sim struct {
 	// GroundAircraft holds the aircraft on the surface of a ground
 	// scenario's airport; the flight of each is in Aircraft, too.
 	GroundAircraft map[av.ADSBCallsign]*GroundAircraft
+	// NextGroundArrival is when the next flight lands there.
+	NextGroundArrival Time
+	// GroundRecord is what the end-of-session report is made from.
+	GroundRecord GroundRecord
 
 	Handoffs map[ACID]Handoff
 

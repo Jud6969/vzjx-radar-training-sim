@@ -223,10 +223,12 @@ type instructions struct {
 // readInstructions decodes the tokens from start as instructions to an
 // aircraft.
 func readInstructions(tokens []token, start int, ac *Aircraft) instructions {
-	p := thePhraseology()
+	p := phraseologyFor(ac)
 	d := newDecoding(p, tokens, ac)
 	d.start = start
-	d.splitCrossings()
+	if ac.Ground == nil {
+		d.splitCrossings()
+	}
 	in := d.interpret(p.rules, start)
 	cmds, kinds := d.commands(in)
 	var rules []string
@@ -250,7 +252,12 @@ func readInstructions(tokens []token, start int, ac *Aircraft) instructions {
 		}
 		explained = explained && !d.unexplained(s.end, next)
 	}
-	return instructions{commands: compose(cmds, ac), kinds: kinds, rules: slices.Compact(rules), evidence: in.evidence,
+	if ac.Ground == nil {
+		cmds = compose(cmds, ac)
+	} else {
+		cmds = slices.Compact(cmds)
+	}
+	return instructions{commands: cmds, kinds: kinds, rules: slices.Compact(rules), evidence: in.evidence,
 		understood: understood, explained: explained}
 }
 
@@ -481,7 +488,7 @@ func decodeTransmission(aircraft map[string]Aircraft, tokens []token) (a Attempt
 	// opens with an instruction names no aircraft and is for the one that
 	// was addressed last.
 	d := newDecoding(thePhraseology(), tokens, nil)
-	if i := lead(tokens); (correction || unaddressed) && last != nil && thePhraseology().vocabulary[tokens[i].text] {
+	if i := lead(tokens); (correction || unaddressed) && last != nil && phraseologyFor(&last.aircraft).vocabulary[tokens[i].text] {
 		c := callsignMatch{addressee: last, name: 1, ident: 1}
 		return answer(c, readInstructions(tokens, 0, &last.aircraft), true)
 	}

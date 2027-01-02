@@ -35,6 +35,20 @@ type GroundConfig struct {
 	TerminalAirlines []string `json:"terminal_airlines,omitempty"`
 	TerminalSpots    []string `json:"terminal_spots,omitempty"`
 
+	// InitialAltitude is what IFR departures are cleared to.
+	InitialAltitude int `json:"initial_altitude"`
+	// BadPlans is the fraction of IFR flights with something wrong with their
+	// flight plan.
+	BadPlans float32 `json:"bad_flight_plans,omitempty"`
+	// ReadbackErrors is the fraction of IFR pilots who read a part of their
+	// clearance back wrong.
+	ReadbackErrors float32 `json:"readback_errors,omitempty"`
+	// ArrivalShare is how many flights land for each that departs.
+	ArrivalShare float32 `json:"arrivals_per_departure,omitempty"`
+	// Who VFR flights talk to for flight following, by the way that they go.
+	SouthFollowing []av.Frequency `json:"southbound_flight_following,omitempty"`
+	NorthFollowing []av.Frequency `json:"northbound_flight_following,omitempty"`
+
 	// Map is the airport's surface. It is loaded along with the scenario, whose
 	// file doesn't have it; saved sims do.
 	Map *ground.Airport `json:"map,omitempty"`
@@ -70,27 +84,60 @@ func (gc *GroundConfig) parkingSpots(callsign string) []ground.Spot {
 type GroundRequest int
 
 const (
-	GroundRequestNone GroundRequest = iota // getting ready; hasn't called yet
+	GroundRequestNone GroundRequest = iota
 	GroundRequestClearance
 	GroundRequestTaxi
+	GroundRequestParking
 )
 
 func (r GroundRequest) String() string {
-	return [...]string{"", "IFR clearance", "Taxi"}[r]
+	return [...]string{"", "IFR clearance", "Taxi", "Parking"}[r]
 }
 
 // GroundAircraft is an aircraft on the surface of a ground scenario's airport.
 type GroundAircraft struct {
 	ADSBCallsign av.ADSBCallsign
-	Spot         string
-	Runway       av.RunwayID // that it departs from
-	Location     ground.Point
-	Heading      math.TrueHeading
+	Spot         string      // where it is parked or is going to park
+	Runway       av.RunwayID // that it departs from or landed on
+	Arrival      bool
 
-	Request GroundRequest
-	// RequestTime is when the pilot called with the request or, until then,
-	// when they are going to.
+	Location ground.Point
+	Heading  math.TrueHeading
+	Altitude float32 // feet above the airport
+	Speed    float32 // feet per second
+
+	// Request is what the pilot wants and RequestTime is when they called
+	// with it or, until then, when they are going to.
+	Request     GroundRequest
 	RequestTime Time
+
+	// Call is what the pilot is about to say or said last. They repeat it at
+	// NextReminder if there was no answer.
+	Call         GroundCall
+	NextReminder Time
+	Reminded     int
+
+	Clearance GroundClearance
+	Taxi      GroundTaxi
+
+	// VFR flights leave to the south or the north, and may want flight
+	// following, for which they are told who to contact.
+	Southbound           bool
+	WantsFlightFollowing bool
+	FlightFollowing      av.Frequency
+
+	// FiledWrong says what is wrong with the filed flight plan.
+	FiledWrong PlanFault
+	// SquawkShown is set once the controller has assigned the flight its code.
+	SquawkShown bool
+	Remarks     string
+
+	// LastHeard and ClearanceHeard are what the controller said last, and last
+	// about the clearance.
+	LastHeard, ClearanceHeard string
+
+	// said has what the transmission that the pilot is hearing has changed.
+	said groundTransmission
 }
 
 // GroundTrack is what the user sees of an aircraft on the ground, along with
@@ -108,6 +155,9 @@ type GroundTrack struct {
 	CruiseAltitude   int // filed; 0 if none
 	CruiseSpeed      int
 	Squawk           av.Squawk // assigned; 0 if none
+	CID              string
+	HasFlightPlan    bool
+	FiledType        string // in the flight plan, which may have been amended
 }
 
 // TypeAndEquipment returns the aircraft's type and equipment as on a flight
@@ -175,11 +225,10 @@ func (s *Sim) parkDeparture(ac *Aircraft, runway av.RunwayID) bool {
 		return false
 	}
 	spot := spots[s.Rand.Intn(len(spots))]
+	gc := s.State.Ground
 
 	if fp := s.aircraftFlightPlan(ac); fp != nil && fp.EquipmentSuffix == "" {
-		// Everything with a flight management system has RVSM approval.
-		perf := db.DB.AircraftPerformance[ac.AircraftType]
-		fp.EquipmentSuffix = util.Select(perf.Engine.AircraftType == "J", "L", "G")
+		fp.EquipmentSuffix = equipmentSuffix(ac.AircraftType)
 	}
 
 	ac.WaitingForLaunch = true
@@ -187,7 +236,8 @@ func (s *Sim) parkDeparture(ac *Aircraft, runway av.RunwayID) bool {
 	if s.GroundAircraft == nil {
 		s.GroundAircraft = make(map[av.ADSBCallsign]*GroundAircraft)
 	}
-	s.GroundAircraft[ac.ADSBCallsign] = &GroundAircraft{
+	s.Aircraft[ac.ADSBCallsign].ControllerFrequency = ControlPosition(gc.Position)
+	ga := &GroundAircraft{
 		ADSBCallsign: ac.ADSBCallsign,
 		Spot:         spot.Name,
 		Runway:       runway,
@@ -195,22 +245,31 @@ func (s *Sim) parkDeparture(ac *Aircraft, runway av.RunwayID) bool {
 		Heading:      spot.Heading,
 		RequestTime:  s.State.SimTime.Add(s.Rand.DurationRange(minGroundCallDelay, maxGroundCallDelay)),
 	}
+	if ac.FlightRules == av.FlightRulesVFR {
+		ga.Southbound = db.DB.Airports[ac.ArrivalAirport].Location[1] < db.DB.Airports[ac.DepartureAirport].Location[1]
+		ga.WantsFlightFollowing = s.Rand.Intn(3) == 0
+	}
+	s.GroundAircraft[ac.ADSBCallsign] = ga
+	s.finishFiledPlan(s.Aircraft[ac.ADSBCallsign], ga)
 	return true
 }
 
 // updateGround advances the aircraft on the ground by a second.
 func (s *Sim) updateGround() {
+	if s.State.Ground == nil {
+		return
+	}
+	s.landGroundArrivals()
 	for callsign, ga := range util.SortedMap(s.GroundAircraft) {
 		ac, ok := s.Aircraft[callsign]
 		if !ok {
 			delete(s.GroundAircraft, callsign)
 			continue
 		}
-		if ga.Request == GroundRequestNone && !s.prespawn && !s.State.SimTime.Before(ga.RequestTime) {
-			ga.Request = util.Select(ac.FlightRules == av.FlightRulesIFR, GroundRequestClearance, GroundRequestTaxi)
-			ga.RequestTime = s.State.SimTime
-		}
+		s.updateGroundPilot(ac, ga)
+		s.moveGroundAircraft(ac, ga)
 	}
+	s.updateTower()
 }
 
 // makeGroundTracks returns the aircraft on the ground as the user sees them,
@@ -233,9 +292,14 @@ func (s *Sim) makeGroundTracks() []GroundTrack {
 		if fp := s.aircraftFlightPlan(ac); fp != nil {
 			gt.EquipmentSuffix = fp.EquipmentSuffix
 			gt.Route = fp.Route
+			gt.CID = fp.CID
+			gt.HasFlightPlan = true
+			gt.FiledType = fp.AircraftType
 			gt.CruiseAltitude = fp.RequestedAltitude
 			gt.CruiseSpeed = fp.CruiseSpeed
-			gt.Squawk = fp.AssignedSquawk
+			if ga.SquawkShown {
+				gt.Squawk = fp.AssignedSquawk
+			}
 		}
 		tracks = append(tracks, gt)
 	}

@@ -1,7 +1,7 @@
 {
   "tracon": "SAV",
   "name": "HXD Tower",
-  "default_scenario": "S1 Ground / Delivery, Runway 21",
+  "default_scenario": "S1 Clean Flight Plans, Runway 21",
   "magnetic_adjustment": -0.5,
   "airports": {
     "KHXD": {
@@ -187,8 +187,8 @@
     "KSAV": {}
   },
   "scenarios": {
-    "S1 Ground / Delivery, Runway 21": {
-      "description": "S1 practice at Hilton Head (HXD): you work ground and clearance delivery combined on 125.350. The computer works the tower and Savannah Approach. Departures use runway 21.",
+    "S1 Clean Flight Plans, Runway 21": {
+      "description": "S1 practice at Hilton Head (HXD): you work ground and clearance delivery combined on 125.350. The computer works the tower and Savannah Approach. Departures use runway 21. All flight plans are correct.",
       "configuration": "28X",
       "default_consolidation": {
         "1G": []
@@ -230,11 +230,21 @@
           "2",
           "3",
           "4"
-        ]
+        ],
+        "initial_altitude": 2000,
+        "arrivals_per_departure": 0.5,
+        "southbound_flight_following": [
+          125300
+        ],
+        "northbound_flight_following": [
+          125125,
+          123700
+        ],
+        "readback_errors": 0.25
       }
     },
-    "S1 Ground / Delivery, Runway 3": {
-      "description": "S1 practice at Hilton Head (HXD): you work ground and clearance delivery combined on 125.350. The computer works the tower and Savannah Approach. Departures use runway 3.",
+    "S1 Clean Flight Plans, Runway 3": {
+      "description": "S1 practice at Hilton Head (HXD): you work ground and clearance delivery combined on 125.350. The computer works the tower and Savannah Approach. Departures use runway 3. All flight plans are correct.",
       "configuration": "10X",
       "default_consolidation": {
         "1G": []
@@ -276,7 +286,131 @@
           "2",
           "3",
           "4"
-        ]
+        ],
+        "initial_altitude": 2000,
+        "arrivals_per_departure": 0.5,
+        "southbound_flight_following": [
+          125300
+        ],
+        "northbound_flight_following": [
+          125125,
+          123700
+        ],
+        "readback_errors": 0.25
+      }
+    },
+    "S1 Dirty Flight Plans, Runway 21": {
+      "description": "S1 practice at Hilton Head (HXD): you work ground and clearance delivery combined on 125.350. The computer works the tower and Savannah Approach. Departures use runway 21. Some flight plans have a mistake to find.",
+      "configuration": "28X",
+      "default_consolidation": {
+        "1G": []
+      },
+      "default_maps": [
+        "RADAR MAP"
+      ],
+      "departure_runways": [
+        {
+          "airport": "KHXD",
+          "runway": "21",
+          "rate": 10
+        }
+      ],
+      "inbound_rates": {},
+      "wind": {
+        "direction": "155-295"
+      },
+      "flight_following_request_rate": 0,
+      "ground": {
+        "airport": "KHXD",
+        "position": "1G",
+        "controller": {
+          "callsign": "HXD_GND",
+          "frequency": 125350,
+          "radio_name": "Hilton Head Ground"
+        },
+        "tower": "2T",
+        "departure": "1N",
+        "terminal_airlines": [
+          "EDV",
+          "ENY",
+          "JIA",
+          "PDT",
+          "RPA",
+          "SKW"
+        ],
+        "terminal_spots": [
+          "2",
+          "3",
+          "4"
+        ],
+        "initial_altitude": 2000,
+        "arrivals_per_departure": 0.5,
+        "southbound_flight_following": [
+          125300
+        ],
+        "northbound_flight_following": [
+          125125,
+          123700
+        ],
+        "bad_flight_plans": 0.4,
+        "readback_errors": 0.25
+      }
+    },
+    "S1 Dirty Flight Plans, Runway 3": {
+      "description": "S1 practice at Hilton Head (HXD): you work ground and clearance delivery combined on 125.350. The computer works the tower and Savannah Approach. Departures use runway 3. Some flight plans have a mistake to find.",
+      "configuration": "10X",
+      "default_consolidation": {
+        "1G": []
+      },
+      "default_maps": [
+        "RADAR MAP"
+      ],
+      "departure_runways": [
+        {
+          "airport": "KHXD",
+          "runway": "3",
+          "rate": 10
+        }
+      ],
+      "inbound_rates": {},
+      "wind": {
+        "direction": "015-155"
+      },
+      "flight_following_request_rate": 0,
+      "ground": {
+        "airport": "KHXD",
+        "position": "1G",
+        "controller": {
+          "callsign": "HXD_GND",
+          "frequency": 125350,
+          "radio_name": "Hilton Head Ground"
+        },
+        "tower": "2T",
+        "departure": "1N",
+        "terminal_airlines": [
+          "EDV",
+          "ENY",
+          "JIA",
+          "PDT",
+          "RPA",
+          "SKW"
+        ],
+        "terminal_spots": [
+          "2",
+          "3",
+          "4"
+        ],
+        "initial_altitude": 2000,
+        "arrivals_per_departure": 0.5,
+        "southbound_flight_following": [
+          125300
+        ],
+        "northbound_flight_following": [
+          125125,
+          123700
+        ],
+        "bad_flight_plans": 0.4,
+        "readback_errors": 0.25
       }
     }
   }

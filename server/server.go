@@ -133,7 +133,7 @@ import (
 // 121: static sim state is built from the resources: not sent to clients, not saved
 // 122: added Override to flight plan and handoff RPC argument structs
 // 123: vZJX Radar Training Sim: removed emergency aircraft, ReportCrash
-const ViceSerializeVersion = 123
+const ViceSerializeVersion = 124
 
 // ViceServerAddress is the relay that the shared server is reached through
 // while someone is hosting (see package hosting). Nothing listens on

@@ -68,6 +68,9 @@ type Config struct {
 
 	ControllerInitials string
 
+	// GroundSessionMinutes is how long ground sessions are; 0 is no limit.
+	GroundSessionMinutes int
+
 	OverlayDir string
 
 	// DeveloperMode shows the tools for working on vice and its scenarios;
@@ -340,6 +343,7 @@ func getDefaultConfig() *Config {
 		TowerScope:            tower.NewScope(),
 		MessagesWindow:        NewMessagesWindow(),
 		FlightStripWindow:     NewFlightStripWindow(),
+		GroundSessionMinutes:  defaultGroundSessionMinutes,
 		ShowMessages:          true,
 		ShowFlightStrips:      true,
 		CustomPilotDelays:     nav.BriefPilotDelays,
@@ -358,9 +362,9 @@ func readConfig(fn string) (*Config, error) {
 // decodeConfig decodes the contents of a configuration file.
 func decodeConfig(b []byte) (*Config, error) {
 	// A config saved before custom pilot delays were stored starts them at
-	// the brief ones. Zero delays are valid, so they can't be filled in after
+	// the brief ones, and likewise ground session lengths. Zeros are valid, so they can't be filled in after
 	// decoding the way zero values of other settings are.
-	c := &Config{CustomPilotDelays: nav.BriefPilotDelays}
+	c := &Config{CustomPilotDelays: nav.BriefPilotDelays, GroundSessionMinutes: defaultGroundSessionMinutes}
 	if err := json.Unmarshal(b, c); err != nil {
 		return nil, err
 	}

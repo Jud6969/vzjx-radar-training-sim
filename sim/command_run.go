@@ -152,6 +152,7 @@ func (s *Sim) RunControlCommands(tcw TCW, callsign av.ADSBCallsign, commandStr s
 	refused := false
 
 	order, clearance := s.executionOrder(commands)
+	s.startGroundTransmission(callsign, util.Select(transcript != "", transcript, strings.Join(commands, " ")))
 	for k, i := range order {
 		command := commands[i]
 		// A pilot who refused part of the transmission stays on frequency so
@@ -183,6 +184,9 @@ func (s *Sim) RunControlCommands(tcw TCW, callsign av.ADSBCallsign, commandStr s
 		if _, ok := intent.(speech.Refusal); ok {
 			refused = true
 		}
+	}
+	if cmdErr == nil {
+		intents = append(intents, s.finishGroundTransmission(callsign, transcript)...)
 	}
 	intents = slices.DeleteFunc(intents, func(intent speech.CommandIntent) bool { return intent == nil })
 	var executed []string
@@ -225,6 +229,12 @@ func (s *Sim) RunControlCommands(tcw TCW, callsign av.ADSBCallsign, commandStr s
 // clearance.
 func (s *Sim) executionOrder(commands []string) (order []int, clearance bool) {
 	at := -1 // where the approach clearance is in order
+	if s.State.Ground != nil {
+		for i := range commands {
+			order = append(order, i)
+		}
+		return order, false
+	}
 	for i, command := range commands {
 		if at >= 0 && isAltitudeAssignment(command) {
 			order = slices.Insert(order, at, i)

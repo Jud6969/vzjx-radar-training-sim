@@ -149,6 +149,8 @@ type DerivedState struct {
 	// GroundTracks has the aircraft on the surface of a ground scenario's
 	// airport, sorted by callsign.
 	GroundTracks []GroundTrack
+	// GroundSessionTime is how long a ground scenario's session has gone on.
+	GroundSessionTime time.Duration
 }
 
 type ReleaseDeparture struct {
@@ -193,6 +195,7 @@ func makeDerivedState(s *Sim) DerivedState {
 	}
 	ds.DepartureLaunchSlots, ds.InboundLaunchSlots = s.currentLaunchSlots()
 	ds.GroundTracks = s.makeGroundTracks()
+	ds.GroundSessionTime = s.groundSessionTime()
 
 	// Build ReleaseDepartures from STARSComputer.HoldForRelease
 	for _, ac := range s.STARSComputer.HoldForRelease {

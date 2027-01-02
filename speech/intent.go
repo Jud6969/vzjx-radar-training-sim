@@ -38,6 +38,20 @@ func (u UnableIntent) Render(rt *RadioTransmission, r *rand.Rand) {
 
 func (UnableIntent) refusal() {}
 
+// PhraseIntent is a part of a pilot's answer given as the words to say.
+type PhraseIntent struct {
+	Message string
+	Args    []any
+}
+
+func MakePhraseIntent(message string, args ...any) PhraseIntent {
+	return PhraseIntent{Message: message, Args: args}
+}
+
+func (p PhraseIntent) Render(rt *RadioTransmission, r *rand.Rand) {
+	rt.Add(p.Message, p.Args...)
+}
+
 // Refusal is implemented by intents in which the pilot declines an
 // instruction rather than carrying it out.
 type Refusal interface {

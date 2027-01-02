@@ -63,6 +63,7 @@ type Aircraft struct {
 	ReportingPointInSight     string                       `json:",omitempty"` // Identifier of the expected charted visual's reporting point that the pilot reported in sight
 	RequestedVisualApproach   bool                         `json:",omitempty"` // The pilot asked for the visual approach with the airport in sight
 	TrafficInSight            []string                     `json:",omitempty"` // Callsigns of the traffic the pilot reported in sight, oldest first
+	Ground                    *Ground                      `json:",omitempty"` // For an aircraft on the ground that a ground controller works
 }
 
 // Waypoint is a fix of an aircraft's route or of its assigned approach.
@@ -209,6 +210,14 @@ func (t *Transcriber) BuildAircraftContext(
 			sttAc.State = stateVFR
 		} else {
 			sttAc.State = StateForPhase(ac.Phase, ac.ClearedForApproach)
+		}
+
+		if i := slices.IndexFunc(state.GroundTracks, func(gt sim.GroundTrack) bool {
+			return gt.ADSBCallsign == ac.ADSBCallsign
+		}); i != -1 && state.Ground != nil {
+			sttAc.Ground = makeGround(state, ac.ADSBCallsign)
+			sttAc.State = stateDeparture
+			sttAc.VFR = state.GroundTracks[i].Rules == av.FlightRulesVFR
 		}
 
 		// Arrivals, and flights to an airport of the scenario, can be given

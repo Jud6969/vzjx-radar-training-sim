@@ -134,6 +134,7 @@ const (
 	PendingTransmissionEstablished                                                     // "Established" on the approach, as the controller asked
 	PendingTransmissionReleaseRequest                                                  // Departure at an airport without a tower ready for its release
 	PendingTransmissionCancelIFR                                                       // Arrival at an airport without a tower canceling IFR
+	PendingTransmissionGround                                                          // Pilot on the ground making their GroundAircraft's Call
 )
 
 // FutureFrequencyChange represents a pilot switching to a new frequency.
@@ -273,6 +274,10 @@ func (s *Sim) contactApplies(pc PendingContact) bool {
 
 	case PendingTransmissionReleaseRequest:
 		return ac.waitingForRelease()
+
+	case PendingTransmissionGround:
+		ga, ok := s.GroundAircraft[pc.ADSBCallsign]
+		return ok && ga.Call != GroundCallNone
 
 	case PendingTransmissionCancelIFR:
 		// Moot once the aircraft is no longer flying the approach.
@@ -504,6 +509,9 @@ func (s *Sim) deliverContact(pc PendingContact, pt PilotTransmission) {
 
 	case PendingTransmissionGoAround:
 		ac.GoAround.SentForSpacing = false
+
+	case PendingTransmissionGround:
+		s.groundCallMade(ac)
 
 	case PendingTransmissionReleaseRequest:
 		ac.Instructions.Release.NextCall = s.State.SimTime.Add(s.Rand.DurationRange(3*time.Minute, 5*time.Minute))
@@ -950,6 +958,9 @@ func (s *Sim) contactTransmission(pc PendingContact, ac *Aircraft, r *rand.Rand)
 
 	case PendingTransmissionReleaseRequest:
 		rt = s.releaseRequestTransmission(ac)
+
+	case PendingTransmissionGround:
+		rt = s.groundCallTransmission(ac)
 
 	case PendingTransmissionCancelIFR:
 		rt = speech.MakeContactTransmission("[canceling IFR|cancel IFR|we'll cancel IFR]")

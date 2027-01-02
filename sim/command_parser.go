@@ -687,6 +687,9 @@ func (s *Sim) runOneControlCommand(tcw TCW, callsign av.ADSBCallsign, command st
 	if len(command) == 0 {
 		return nil, ErrInvalidCommandSyntax
 	}
+	if _, ok := s.GroundAircraft[callsign]; ok {
+		return s.runGroundCommand(tcw, callsign, command)
+	}
 	// An expedited turn starts as soon as one that is to be made
 	// immediately.
 	if base, ok := cutExpeditedTurn(command); ok {

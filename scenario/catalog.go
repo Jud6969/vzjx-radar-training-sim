@@ -97,6 +97,9 @@ type Spec struct {
 
 	LaunchConfig sim.LaunchConfig
 
+	// Ground is whether it is a scenario for working ground.
+	Ground bool
+
 	Description      string
 	DepartureRunways []sim.DepartureRunway
 	ArrivalRunways   []sim.ArrivalRunway
@@ -150,6 +153,7 @@ func initializeSimConfigurations(sg *Group, catalogs map[string]map[string]*Cata
 		spec := &Spec{
 			ControllerConfiguration: &scenario.ControllerConfiguration,
 			LaunchConfig:            lc,
+			Ground:                  scenario.Ground != nil,
 			Description:             scenario.Description,
 			DepartureRunways:        scenario.DepartureRunways,
 			ArrivalRunways:          scenario.ArrivalRunways,

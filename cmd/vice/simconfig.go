@@ -444,6 +444,20 @@ func (c *NewSimConfiguration) DrawConfigurationUI(p platform.Platform, config *C
 	// SIMULATION SETTINGS section
 	drawSectionHeader("Simulation Settings")
 
+	if c.ScenarioSpec != nil && c.ScenarioSpec.Ground {
+		minutes := int32(config.GroundSessionMinutes)
+		imgui.Text("Session length:")
+		imgui.SameLine()
+		imgui.SetNextItemWidth(200)
+		if imgui.SliderIntV("##groundSession", &minutes, 0, maxGroundSessionMinutes,
+			util.Select(minutes == 0, "no limit", "%d minutes"), imgui.SliderFlagsNone) {
+			config.GroundSessionMinutes = int(minutes)
+		}
+		if imgui.IsItemHovered() {
+			imgui.SetTooltip("When the time is up, the session pauses and shows its report")
+		}
+	}
+
 	// A published flight's callsign is the one it really used, so a clash can't
 	// be settled by drawing another: the flight would be thrown away instead.
 	// Only the scenario's own generator can resample, so the setting is offered

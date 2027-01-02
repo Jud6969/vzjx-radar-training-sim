@@ -54,6 +54,7 @@ var (
 		showMessages      bool
 		showFlightStrips  bool
 		towerCab          bool // the session is a ground one
+		groundReport      groundReport
 
 		brief gui.Brief
 
@@ -264,6 +265,15 @@ func uiDraw(mgr *client.ConnectionManager, config *Config, p platform.Platform, 
 				imgui.SetTooltip("Toggle messages window")
 			}
 
+			if ui.towerCab {
+				if imgui.Button(gui.Icons.CheckSquare) {
+					ui.groundReport.open(controlClient, lg)
+				}
+				if imgui.IsItemHovered() {
+					imgui.SetTooltip("Show the session report")
+				}
+			}
+
 			if imgui.Button(gui.Icons.ClipboardList) {
 				ui.showFlightStrips = !ui.showFlightStrips
 			}
@@ -351,6 +361,11 @@ func uiDraw(mgr *client.ConnectionManager, config *Config, p platform.Platform, 
 	if controlClient != nil && !activeModal {
 		uiDrawSettingsWindow(controlClient, config, activeRadarScope, p, lg)
 
+		if ui.towerCab {
+			ui.groundReport.update(controlClient, config.GroundSessionMinutes, lg)
+			ui.groundReport.draw(p)
+		}
+
 		if ui.showScenarioInfo {
 			ui.showScenarioInfo = drawScenarioInfoWindow(mgr, config, controlClient, activeRadarScope, p, lg)
 		}
@@ -392,6 +407,7 @@ func uiDraw(mgr *client.ConnectionManager, config *Config, p platform.Platform, 
 
 func uiResetControlClient(c *client.ControlClient, config *Config, p platform.Platform, lg *log.Logger) {
 	ui.launchControlWindow = nil
+	ui.groundReport = groundReport{}
 	ui.showScenarioInfo = !config.NoBriefAtScenarioStart
 	clear(acknowledgedATIS)
 

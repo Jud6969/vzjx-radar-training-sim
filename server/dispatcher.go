@@ -200,6 +200,52 @@ func (sd *dispatcher) CreateFlightPlan(cfp *CreateFlightPlanArgs, update *SimSta
 	})
 }
 
+type AmendGroundFlightPlanArgs struct {
+	ControllerToken string
+	Amendment       sim.GroundPlanAmendment
+}
+
+const AmendGroundFlightPlanRPC = "Sim.AmendGroundFlightPlan"
+
+func (sd *dispatcher) AmendGroundFlightPlan(args *AmendGroundFlightPlanArgs, update *SimStateUpdate) (retErr error) {
+	defer sd.sm.lg.CatchAndReportCrashWithError(&retErr)
+
+	return sd.runSimCommand(args.ControllerToken, update, func(c *controllerContext) error {
+		return c.sim.AmendGroundFlightPlan(c.tcw, args.Amendment)
+	})
+}
+
+type AssignGroundSquawkArgs struct {
+	ControllerToken string
+	Callsign        av.ADSBCallsign
+}
+
+const AssignGroundSquawkRPC = "Sim.AssignGroundSquawk"
+
+func (sd *dispatcher) AssignGroundSquawk(args *AssignGroundSquawkArgs, update *SimStateUpdate) (retErr error) {
+	defer sd.sm.lg.CatchAndReportCrashWithError(&retErr)
+
+	return sd.runSimCommand(args.ControllerToken, update, func(c *controllerContext) error {
+		return c.sim.AssignGroundSquawk(c.tcw, args.Callsign)
+	})
+}
+
+const GroundReportRPC = "Sim.GroundReport"
+
+// GroundReport returns what the report of a ground session is made from.
+func (sd *dispatcher) GroundReport(token string, record *sim.GroundRecord) (retErr error) {
+	defer sd.sm.lg.CatchAndReportCrashWithError(&retErr)
+
+	c := sd.sm.LookupController(token)
+	if c == nil {
+		return ErrNoSimForControllerToken
+	}
+	return c.session.apply(func() error {
+		*record = c.sim.GroundReport()
+		return nil
+	})
+}
+
 type CreateInterfacilityVFRArgs struct {
 	ControllerToken string
 	ACID            sim.ACID

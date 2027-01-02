@@ -54,8 +54,8 @@ type Scope struct {
 	offsets  map[av.ADSBCallsign][2]float32
 	dragging av.ADSBCallsign
 
-	// flightPlans has the aircraft whose flight plan windows are open.
-	flightPlans []av.ADSBCallsign
+	flightPlans []*flightPlanEditor
+	commandLine commandLine
 }
 
 const (
@@ -90,6 +90,7 @@ func (s *Scope) reset() {
 	s.offsets = make(map[av.ADSBCallsign][2]float32)
 	s.dragging = ""
 	s.flightPlans = nil
+	s.commandLine = commandLine{}
 }
 
 func (s *Scope) DisplayName() string { return "Tower Cab" }
@@ -184,7 +185,8 @@ func (s *Scope) Draw(ctx *scope.Context, cb *renderer.CommandBuffer) {
 	lines.GenerateCommands(cb)
 	triangles.GenerateCommands(cb)
 
-	s.drawFlightPlans(tracks)
+	s.drawFlightPlans(ctx, tracks)
+	s.drawCommandLine(ctx)
 }
 
 // updateView applies the mouse's panning, zooming and rotating, which are as

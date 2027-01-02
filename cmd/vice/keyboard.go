@@ -156,6 +156,33 @@ which must be 3 digits (e.g., *040*).`},
 	{"_id_\\* @", `Point out the aircraft to the controller identified by _id_.`},
 }
 
+// towerCabHelp is what the keyboard window shows during ground sessions.
+var towerCabHelp = [][2]string{
+	{"Push-to-talk key", "Talk to the pilots (the key is in the settings)"},
+	{"Tab or Ctrl+M", "Type instead: the callsign and what you would say,\nlike \"ENY7104, readback correct\". Esc closes the line"},
+	{"Ctrl + click an aircraft", "Open its flight plan. Change a field and press Amend.\nThe arrow next to BCN assigns a squawk code"},
+	{"Click an aircraft", "Show or hide its data block (drag it to move it)"},
+	{"Right button drag", "Move the view"},
+	{"Wheel", "Zoom (with Alt: at the mouse; with Shift: rotate)"},
+	{"Ctrl+Home", "Show the whole airport again"},
+	{"Click the weather", "Switch to the whole METAR and back"},
+}
+
+func drawTowerCabHelp() {
+	flags := imgui.TableFlagsBordersV | imgui.TableFlagsBordersOuterH | imgui.TableFlagsRowBg |
+		imgui.TableFlagsSizingFixedFit
+	if imgui.BeginTableV("towercab", 2, flags, imgui.Vec2{}, 0.) {
+		for _, row := range towerCabHelp {
+			imgui.TableNextRow()
+			for _, text := range row {
+				imgui.TableNextColumn()
+				imgui.TextUnformatted(text)
+			}
+		}
+		imgui.EndTable()
+	}
+}
+
 // draw the windows that shows the available keyboard commands
 func uiDrawKeyboardWindow(c *client.ControlClient, config *Config, platform platform.Platform) {
 	if !keyboardWindowVisible {
@@ -166,6 +193,12 @@ func uiDrawKeyboardWindow(c *client.ControlClient, config *Config, platform plat
 	applyPinWindowClass("Keyboard Command Reference", config, platform)
 	imgui.BeginV("Keyboard Command Reference", &keyboardWindowVisible, imgui.WindowFlagsAlwaysAutoResize)
 	drawPinButton("Keyboard Command Reference", config.UnpinnedWindows, platform)
+
+	if ui.towerCab {
+		drawTowerCabHelp()
+		imgui.End()
+		return
+	}
 
 	style := imgui.CurrentStyle()
 

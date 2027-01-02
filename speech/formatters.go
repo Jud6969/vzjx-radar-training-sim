@@ -564,6 +564,35 @@ func (LetterSnippetFormatter) Written(arg any) (string, error) {
 	return letterArg(arg)
 }
 
+// TaxiwaysSnippetFormatter formats a string with the names of taxiways
+// separated by commas: "A,A6" is written "A, A6" and spoken "alpha, alpha 6".
+type TaxiwaysSnippetFormatter struct{}
+
+func (TaxiwaysSnippetFormatter) Written(arg any) (string, error) {
+	s, err := stringArg(arg)
+	return strings.ReplaceAll(s, ",", ", "), err
+}
+
+func (TaxiwaysSnippetFormatter) Spoken(r *rand.Rand, arg any) (string, error) {
+	s, err := stringArg(arg)
+	if err != nil {
+		return "", err
+	}
+	var words []string
+	for name := range strings.SplitSeq(s, ",") {
+		var w []string
+		for _, ch := range name {
+			if say, ok := spokenLetters[string(ch)]; ok {
+				w = append(w, say)
+			} else {
+				w = append(w, string(ch))
+			}
+		}
+		words = append(words, strings.Join(w, " "))
+	}
+	return strings.Join(words, ", "), nil
+}
+
 // SpellingAlphabet is the radiotelephony spelling alphabet, from alpha to
 // zulu.
 var SpellingAlphabet = [26]string{"alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel", "india",

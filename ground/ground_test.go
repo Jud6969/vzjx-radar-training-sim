@@ -152,3 +152,48 @@ func TestNetworkJoins(t *testing.T) {
 		t.Errorf("got %v for a parking spot that can't reach the runway", err)
 	}
 }
+
+func TestTaxiRoute(t *testing.T) {
+	ap, err := Load(util.GetResourcesFS(), "KHXD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	runway := func(id av.RunwayID) func(int) bool {
+		end, _ := ap.RunwayEnd(id)
+		return func(n int) bool { return n == end.Node }
+	}
+	for _, c := range []struct {
+		spot string
+		ways []string
+		to   av.RunwayID
+		last string // the taxiway that leads onto the runway, or "" if there is no route
+	}{
+		{"3", []string{"F", "F4"}, "21", "F4"},
+		{"3", []string{"F"}, "21", "F4"},
+		{"3", []string{"F"}, "3", "F1"},
+		{"GA3", []string{"A", "A6"}, "21", "A6"},
+		{"GA3", []string{"A"}, "3", "A1"},
+		{"GA1", []string{"A", "A6"}, "21", "A6"},
+		{"GA3", []string{"A6"}, "21", ""},      // the ramp isn't on A6
+		{"GA3", []string{"F", "F4"}, "21", ""}, // the other side of the runway
+		{"GA3", []string{"A", "A3"}, "21", ""}, // not the end of it
+		{"3", []string{"F", "F4", "A6", "A"}, "3", "A1"},
+	} {
+		spot, _ := ap.Spot(c.spot)
+		path, ok := ap.TaxiRoute(spot.Node, c.ways, runway(c.to))
+		last := ""
+		if ok {
+			e, _ := ap.EdgeBetween(path[len(path)-2], path[len(path)-1])
+			last = e.Way
+		}
+		if last != c.last {
+			t.Errorf("%s to %s via %v: %v, onto the runway from %q, expected %q", c.spot, c.to, c.ways, path, last, c.last)
+		}
+	}
+	// To a parking spot.
+	from, _ := ap.Spot("RWY21A")
+	to, _ := ap.Spot("GA7")
+	if _, ok := ap.TaxiRoute(from.Node, []string{"A"}, func(n int) bool { return n == to.Node }); !ok {
+		t.Error("no way to GA7 via A")
+	}
+}
