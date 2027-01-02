@@ -134,3 +134,40 @@ func TestMultiTrackSelection(t *testing.T) {
 		}
 	})
 }
+
+// The developer commands work only in developer mode, and turning it off stops
+// what they started.
+func TestDeveloperCommands(t *testing.T) {
+	InitCommands()
+	t.Cleanup(func() { scope.DeveloperMode = false })
+	h := makeTrackSelectionHarness(DwellModeOff)
+	h.ctx.FacilityAdaptation = &sim.FacilityAdaptation{}
+	run := func(cmd string) error {
+		_, err, _ := h.sp.tryExecuteUserCommand(h.ctx, cmd, nil, false, [2]float32{}, h.transforms, nil, nil)
+		return err
+	}
+
+	scope.DeveloperMode = false
+	for _, cmd := range []string{".BOUNDS", ".VFR", ".ROUTE", ".DRAWROUTE", ".WIND"} {
+		if err := run(cmd); err != ErrCommandFormat {
+			t.Errorf("%s outside developer mode: %v, want %v", cmd, err, ErrCommandFormat)
+		}
+	}
+	if h.sp.showTRACONBoundary || h.sp.showVFRAirports || h.sp.commandMode != CommandModeNone {
+		t.Error("a developer command took effect outside developer mode")
+	}
+
+	scope.DeveloperMode = true
+	for _, cmd := range []string{".BOUNDS", ".VFR", ".DRAWROUTE"} {
+		if err := run(cmd); err != nil {
+			t.Errorf("%s: %v", cmd, err)
+		}
+	}
+	if !h.sp.showTRACONBoundary || !h.sp.showVFRAirports || h.sp.commandMode != CommandModeDrawRoute {
+		t.Error("a developer command had no effect in developer mode")
+	}
+	h.sp.StopDeveloperTools(h.ctx.Platform)
+	if h.sp.showTRACONBoundary || h.sp.showVFRAirports || h.sp.commandMode != CommandModeNone {
+		t.Error("a developer tool is still on")
+	}
+}

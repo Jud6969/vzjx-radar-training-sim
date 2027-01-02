@@ -234,7 +234,7 @@ func (ep *Scope) processKeyboardInput(ctx *scope.Context) {
 				ps.Brightness = makeDefaultPreferences().Brightness
 			}
 		case imgui.KeyG: // debugging
-			if ctx.Keyboard.KeyControl() && ctx.Keyboard.KeyShift() && ctx.Mouse != nil {
+			if scope.DeveloperMode && ctx.Keyboard.KeyControl() && ctx.Keyboard.KeyShift() && ctx.Mouse != nil {
 				big := ctx.Mouse.Pos
 				big[1] -= 38
 				ps.MCA.Position = big

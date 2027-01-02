@@ -13,6 +13,7 @@ import (
 
 	av "github.com/mmp/vice/aviation"
 	"github.com/mmp/vice/math"
+	"github.com/mmp/vice/platform"
 	"github.com/mmp/vice/scope"
 	"github.com/mmp/vice/sim"
 	"github.com/mmp/vice/util"
@@ -22,26 +23,55 @@ import (
 )
 
 func registerCustomCommands() {
-	registerCommand(CommandModeNone, ".BOUNDS", func(sp *Scope) { sp.showTRACONBoundary = !sp.showTRACONBoundary })
+	// The commands up to the capture ones are for developers.
+	registerCommand(CommandModeNone, ".BOUNDS", func(sp *Scope) error {
+		if !scope.DeveloperMode {
+			return ErrCommandFormat
+		}
+		sp.showTRACONBoundary = !sp.showTRACONBoundary
+		return nil
+	})
 
 	// Mode-switching commands
-	registerCommand(CommandModeNone, ".DRAWROUTE", func(sp *Scope, ctx *scope.Context) CommandStatus {
+	registerCommand(CommandModeNone, ".DRAWROUTE", func(sp *Scope, ctx *scope.Context) (CommandStatus, error) {
+		if !scope.DeveloperMode {
+			return CommandStatus{}, ErrCommandFormat
+		}
 		sp.setCommandMode(ctx, CommandModeDrawRoute)
-		return CommandStatus{Clear: ClearInput}
+		return CommandStatus{Clear: ClearInput}, nil
 	})
 
 	// Display toggles
-	registerCommand(CommandModeNone, ".ROUTE", func(sp *Scope) { sp.drawRouteAircraft = "" })
-
-	// .ROUTE[SLEW]: Draw route for clicked aircraft
-	registerCommand(CommandModeNone, ".ROUTE[SLEW]", func(sp *Scope, trk *sim.Track) {
-		sp.drawRouteAircraft = trk.ADSBCallsign
+	registerCommand(CommandModeNone, ".ROUTE", func(sp *Scope) error {
+		if !scope.DeveloperMode {
+			return ErrCommandFormat
+		}
+		sp.drawRouteAircraft = ""
+		return nil
 	})
 
-	registerCommand(CommandModeNone, ".VFR", func(sp *Scope) { sp.showVFRAirports = !sp.showVFRAirports })
+	// .ROUTE[SLEW]: Draw route for clicked aircraft
+	registerCommand(CommandModeNone, ".ROUTE[SLEW]", func(sp *Scope, trk *sim.Track) error {
+		if !scope.DeveloperMode {
+			return ErrCommandFormat
+		}
+		sp.drawRouteAircraft = trk.ADSBCallsign
+		return nil
+	})
+
+	registerCommand(CommandModeNone, ".VFR", func(sp *Scope) error {
+		if !scope.DeveloperMode {
+			return ErrCommandFormat
+		}
+		sp.showVFRAirports = !sp.showVFRAirports
+		return nil
+	})
 
 	// .WIND: Enter wind drawing mode
-	registerCommand(CommandModeNone, ".WIND", func(sp *Scope, ctx *scope.Context) CommandStatus {
+	registerCommand(CommandModeNone, ".WIND", func(sp *Scope, ctx *scope.Context) (CommandStatus, error) {
+		if !scope.DeveloperMode {
+			return CommandStatus{}, ErrCommandFormat
+		}
 		sp.setCommandMode(ctx, CommandModeDrawWind)
 		if sp.atmosGrid == nil {
 			ctx.Client.GetAtmosGrid(ctx.InterpolatedSimTime.Time(),
@@ -55,11 +85,14 @@ func registerCustomCommands() {
 				})
 		}
 		sp.windDrawAltitudeIndex = sp.minWindDrawAltitudeIndex(ctx)
-		return CommandStatus{Clear: ClearInput}
+		return CommandStatus{Clear: ClearInput}, nil
 	})
 
 	// ?: print aircraft state and copy it to the clipboard
-	registerCommand(CommandModeNone, "?[SLEW]", func(sp *Scope, ctx *scope.Context, trk *sim.Track) {
+	registerCommand(CommandModeNone, "?[SLEW]", func(sp *Scope, ctx *scope.Context, trk *sim.Track) error {
+		if !scope.DeveloperMode {
+			return ErrCommandFormat
+		}
 		ads, err := ctx.Client.GetAircraftDisplayState(trk.ADSBCallsign)
 		if err != nil {
 			ctx.Lg.Error("print aircraft", slog.String("callsign", string(trk.ADSBCallsign)),
@@ -69,6 +102,7 @@ func registerCustomCommands() {
 			fmt.Println(s)
 			ctx.Platform.GetClipboard().SetClipboard(util.StripANSI(s))
 		}
+		return nil
 	})
 
 	// Capture commands (require capture.enabled)
@@ -151,6 +185,14 @@ func registerCustomCommands() {
 		ctx.Platform.GetClipboard().SetClipboard(strings.Join(cb, " "))
 		return CommandStatus{Clear: ClearNone, Output: fmt.Sprintf("%d POINTS", len(sp.drawRoutePoints))}
 	})
+}
+
+// StopDeveloperTools stops what the developer commands started.
+func (sp *Scope) StopDeveloperTools(pl platform.Platform) {
+	sp.showTRACONBoundary, sp.showVFRAirports, sp.drawRouteAircraft = false, false, ""
+	if sp.commandMode == CommandModeDrawRoute || sp.commandMode == CommandModeDrawWind {
+		sp.resetInputState(pl)
+	}
 }
 
 // targetGenAircraftCommand handles aircraft commands in target gen mode.

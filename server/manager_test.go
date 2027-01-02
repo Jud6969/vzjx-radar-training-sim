@@ -254,6 +254,42 @@ func TestConcurrentSignOnsAtOneTCW(t *testing.T) {
 	}
 }
 
+// In a shared session only an instructor can see the sim's view of an aircraft.
+func TestAircraftDisplayStateIsForInstructors(t *testing.T) {
+	if testing.Short() {
+		t.Skip("starts a sim")
+	}
+
+	for _, tc := range []struct{ local, privileged, allowed bool }{
+		{false, false, false}, {false, true, true}, {true, false, true},
+	} {
+		_, sm := makeTestSimManager(t)
+		sm.local = tc.local
+		req := makeTestSimRequest(t, sm, "JAX", "KJAX East, No Vitts")
+		req.Privileged = tc.privileged
+		var result NewSimResult
+		if err := sm.NewSim(&req, &result); err != nil {
+			t.Fatal(err)
+		}
+		var callsign av.ADSBCallsign
+		ss := sm.sessionsByName[req.NewSimName]
+		ss.withSim(func() {
+			ss.sim.Step(3 * time.Second)
+			callsign, _ = util.FirstSortedMapEntry(ss.sim.Aircraft)
+		})
+
+		var state sim.AircraftDisplayState
+		err := (&dispatcher{sm: sm}).GetAircraftDisplayState(
+			&AircraftSpecifier{ControllerToken: result.ControllerToken, Callsign: callsign}, &state)
+		ss.withSim(ss.sim.Destroy) // closes the trace files
+		if tc.allowed && (err != nil || state.FlightState == "") {
+			t.Errorf("%+v: state %q (%v)", tc, state.FlightState, err)
+		} else if !tc.allowed && !errors.Is(err, ErrNotInstructor) {
+			t.Errorf("%+v: error is %v, want %v", tc, err, ErrNotInstructor)
+		}
+	}
+}
+
 // loadTestScenarios loads the scenarios in the resources. The tests share them
 // because each copy takes about 1 GB, and the update loops of the sims that
 // the tests start keep it in memory after the tests end.

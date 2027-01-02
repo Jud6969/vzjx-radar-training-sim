@@ -334,7 +334,7 @@ func uiDraw(mgr *client.ConnectionManager, config *Config, p platform.Platform, 
 	activeModal := hasActiveModalDialogs()
 	if controlClient != nil {
 		// Keep the Messages pane current even when modal dialogs suppress normal window drawing.
-		config.MessagesWindow.ProcessEvents(ui.showMessages && !activeModal, config.DisplaySimLogs,
+		config.MessagesWindow.ProcessEvents(ui.showMessages && !activeModal, config.DeveloperMode && config.DisplaySimLogs,
 			events, controlClient, p, lg)
 	}
 

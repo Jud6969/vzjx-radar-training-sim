@@ -975,16 +975,20 @@ func handleLeaderLinePositionAndLength(ep *Scope, ctx *scope.Context, dir, lengt
 ///////////////////////////////////////////////////////////////////////////
 // ? - Custom command
 
-func handlePrintAircraftState(ep *Scope, ctx *scope.Context, trk *sim.Track) {
+func handlePrintAircraftState(ep *Scope, ctx *scope.Context, trk *sim.Track) error {
+	if !scope.DeveloperMode {
+		return ErrCommandFormat
+	}
 	ads, err := ctx.Client.GetAircraftDisplayState(trk.ADSBCallsign)
 	if err != nil {
 		ctx.Lg.Error("print aircraft", slog.String("callsign", string(trk.ADSBCallsign)),
 			slog.Any("err", err))
-		return
+		return nil
 	}
 	s := ads.Spew + "\n\n\n" + godump.DumpStr(ep.TrackState[trk.ADSBCallsign])
 	fmt.Println(s)
 	ctx.Platform.GetClipboard().SetClipboard(util.StripANSI(s))
+	return nil
 }
 
 ///////////////////////////////////////////////////////////////////////////

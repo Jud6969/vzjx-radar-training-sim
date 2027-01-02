@@ -702,7 +702,14 @@ func (sd *dispatcher) GetAircraftDisplayState(as *AircraftSpecifier, state *sim.
 		return ErrNoSimForControllerToken
 	}
 	var err error
-	c.session.withSim(func() { *state, err = c.sim.GetAircraftDisplayState(as.Callsign) })
+	c.session.withSim(func() {
+		// It has what the pilot will do next, which students shouldn't see.
+		if !sd.sm.local && !c.sim.TCWIsPrivileged(c.tcw) {
+			err = ErrNotInstructor
+			return
+		}
+		*state, err = c.sim.GetAircraftDisplayState(as.Callsign)
+	})
 	return err
 }
 

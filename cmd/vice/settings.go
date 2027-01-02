@@ -261,7 +261,7 @@ func uiDrawSettingsWindow(c *client.ControlClient, config *Config, activeRadarSc
 
 		if p.IsAudioRecording() && !ui.testPTTActive {
 			imgui.TextColored(imgui.Vec4{1, 0, 0, 1}, "Recording...")
-		} else if !p.IsAudioRecording() {
+		} else if !p.IsAudioRecording() && config.DeveloperMode {
 			if transcription := c.GetLastTranscription(); transcription != "" {
 				durationMs := c.GetLastSTTDurationMs()
 				imgui.Text(fmt.Sprintf("Last transcription (%dms):", durationMs))
@@ -274,7 +274,19 @@ func uiDrawSettingsWindow(c *client.ControlClient, config *Config, activeRadarSc
 		}
 	}
 
-	if imgui.CollapsingHeaderBoolPtr("Facility Engineering", nil) {
+	imgui.Separator()
+	if imgui.Checkbox("Developer mode", &config.DeveloperMode) {
+		scope.DeveloperMode = config.DeveloperMode
+		if !config.DeveloperMode {
+			config.STARSScope.StopDeveloperTools(p)
+			config.ERAMScope.StopDeveloperTools()
+		}
+	}
+	if imgui.IsItemHovered() {
+		imgui.SetTooltip("Show tools for building scenarios and finding bugs")
+	}
+
+	if config.DeveloperMode && imgui.CollapsingHeaderBoolPtr("Facility Engineering", nil) {
 		imgui.Text("For testing new scenarios, files in the overlay directory replace or add to vice's")
 		imgui.Text("resource files at the same paths; for example, its scenarios/n90.json replaces vice's.")
 		imgui.Text("Note that vice must be restarted to reload these after they are changed.")

@@ -21,6 +21,7 @@ import (
 	"github.com/mmp/vice/platform/glfw"
 	"github.com/mmp/vice/platform/sdl2"
 	"github.com/mmp/vice/renderer/ogl21"
+	"github.com/mmp/vice/scope"
 	"github.com/mmp/vice/util"
 	"github.com/mmp/vice/wx"
 
@@ -99,6 +100,7 @@ func run(config *Config, lg *log.Logger) error {
 	defer lg.CatchAndReportCrash()
 
 	lg.CleanUpCrashStderrFiles()
+	scope.DeveloperMode = true
 
 	imguiInit(config)
 

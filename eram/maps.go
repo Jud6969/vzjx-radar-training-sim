@@ -302,10 +302,20 @@ func clickNexradLevel(ep *Scope, c toolbarClick) error {
 
 // handleDrawRouteMode starts drawing a route: until Escape, clicks add
 // points to it and Backspace removes the last one.
-func handleDrawRouteMode(ep *Scope, ctx *scope.Context) CommandStatus {
+func handleDrawRouteMode(ep *Scope, ctx *scope.Context) (CommandStatus, error) {
+	if !scope.DeveloperMode {
+		return CommandStatus{}, ErrCommandFormat
+	}
 	ep.drawingRoute = true
 	ep.setDrawRoutePoints(ctx, nil)
-	return CommandStatus{}
+	return CommandStatus{}, nil
+}
+
+// StopDeveloperTools stops what the developer commands started.
+func (ep *Scope) StopDeveloperTools() {
+	if ep.drawingRoute {
+		ep.drawingRoute, ep.drawRoutePoints, ep.responseArea = false, nil, ""
+	}
 }
 
 // setDrawRoutePoints sets the points of the route being drawn and copies

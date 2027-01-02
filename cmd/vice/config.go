@@ -67,6 +67,10 @@ type Config struct {
 
 	OverlayDir string
 
+	// DeveloperMode shows the tools for working on vice and its scenarios;
+	// see scope.DeveloperMode.
+	DeveloperMode bool
+
 	// DisplaySimLogs enables logging of basic information about a Sim's execution (notably, things
 	// likely to be useful for facility engineering) in the MessagesWindow.
 	DisplaySimLogs bool
@@ -414,6 +418,7 @@ func LoadOrMakeDefaultConfig(lg *log.Logger) (config *Config, configErr error) {
 		config.TTSPlaybackSpeed = tts.DefaultPlaybackSpeed
 	}
 	tts.SetPlaybackSpeed(config.TTSPlaybackSpeed)
+	scope.DeveloperMode = config.DeveloperMode
 	config.Version = server.ViceSerializeVersion
 
 	imgui.LoadIniSettingsFromMemory(config.ImGuiSettings)

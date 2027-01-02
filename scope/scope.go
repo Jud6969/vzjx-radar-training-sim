@@ -170,6 +170,10 @@ func DrawScope(sc Scope, p platform.Platform, r renderer.Renderer,
 	return renderer.Stats{}
 }
 
+// DeveloperMode turns on the tools for working on vice and its scenarios, such
+// as the sim's view of an aircraft. They are off unless the user asks for them.
+var DeveloperMode bool
+
 // Cache the aircraft state we show when paused but periodically fetch it
 var pausedDisplayStates = util.NewTransientMap[av.ADSBCallsign, sim.AircraftDisplayState]()
 
@@ -179,7 +183,7 @@ var pausedDisplayStates = util.NewTransientMap[av.ADSBCallsign, sim.AircraftDisp
 // mouse while the sim is paused.
 func DrawPausedAircraftState(ctx *Context, trk *sim.Track, pw [2]float32, style renderer.TextStyle,
 	transforms Transformations, cb *renderer.CommandBuffer) {
-	if trk.IsUnsupportedDB() {
+	if !DeveloperMode || trk.IsUnsupportedDB() {
 		return
 	}
 
@@ -188,9 +192,13 @@ func DrawPausedAircraftState(ctx *Context, trk *sim.Track, pw [2]float32, style 
 		var err error
 		if ads, err = ctx.Client.GetAircraftDisplayState(trk.ADSBCallsign); err != nil {
 			ctx.Lg.Errorf("%s: error fetching display state: %s", trk.ADSBCallsign, err)
-		} else {
-			pausedDisplayStates.Add(trk.ADSBCallsign, ads, 2*time.Second)
+			ads = sim.AircraftDisplayState{}
 		}
+		// Also if it failed, so as not to ask again every frame.
+		pausedDisplayStates.Add(trk.ADSBCallsign, ads, 2*time.Second)
+	}
+	if ads.FlightState == "" {
+		return
 	}
 
 	td := renderer.GetTextDrawBuilder()

@@ -33,6 +33,8 @@ func (p *clipboardPlatform) GetClipboard() imgui.ClipboardHandler { return &p.cl
 // clipboard, until Escape; Backspace removes the last point.
 func TestDrawRoute(t *testing.T) {
 	InitCommands()
+	scope.DeveloperMode = true
+	t.Cleanup(func() { scope.DeveloperMode = false })
 	ep := &Scope{prefSet: &PreferenceSet{Current: *makeDefaultPreferences()}}
 	pl := &clipboardPlatform{}
 	ctx := &scope.Context{DrawExtent: math.Extent2D{P1: [2]float32{1600, 900}}, Platform: pl,
