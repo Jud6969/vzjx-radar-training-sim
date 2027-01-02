@@ -14,7 +14,6 @@ import (
 	"github.com/mmp/vice/log"
 	"github.com/mmp/vice/platform"
 	"github.com/mmp/vice/renderer"
-	"github.com/mmp/vice/util"
 
 	"github.com/AllenDang/cimgui-go/imgui"
 	"github.com/pkg/browser"
@@ -45,8 +44,11 @@ func logIn(relayAddress string, otherAccount bool, p platform.Platform, r render
 
 // loggedInAs describes the user who is logged in.
 func loggedInAs() string {
-	return "Logged in as " + ui.user.Name + " (" + ui.user.ID + ")" +
-		util.Select(ui.user.Staff, ", Training Staff", "")
+	s := "Logged in as " + ui.user.Name + " (" + ui.user.ID + ")"
+	if ui.user.Position != "" {
+		s += ", " + ui.user.Position
+	}
+	return s
 }
 
 // leaveSession sets flag, which is ui.quit or ui.logOut, after asking the user

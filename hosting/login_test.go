@@ -12,6 +12,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
@@ -70,6 +71,36 @@ func TestTokens(t *testing.T) {
 		if _, _, err := v.Check(t.Context(), bad); !errors.Is(err, ErrLoginNeeded) {
 			t.Errorf("%q: %v", bad, err)
 		}
+	}
+}
+
+func TestRoster(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.WriteString(w, `{"data": [
+			{"cid": 1, "membership": "home", "roles": []},
+			{"cid": 2, "membership": "visit", "roles": [{"facility": "ZMA", "role": "INS"}]},
+			{"cid": 3, "membership": "home", "roles": [{"facility": "ZJX", "role": "MTR"}]},
+			{"cid": 4, "membership": "home", "roles": [{"facility": "ZJX", "role": "ATM"}, {"facility": "ZJX", "role": "INS"}]},
+			{"cid": 5, "membership": "home", "roles": [{"facility": "ZJX", "role": "WM"}]}]}`)
+	}))
+	defer srv.Close()
+	v := makeVATSIM(t)
+	v.config.URL, v.config.Staff, v.roster.url = vatsimURL, []string{"5", "6"}, srv.URL
+
+	for id, want := range map[string]User{
+		"1": {Position: "Home Controller"},
+		"2": {Position: "Visiting Controller"},
+		"3": {Position: "Mentor", Staff: true},
+		"4": {Position: "Instructor", Staff: true},
+		"5": {Position: "Home Controller", Staff: true},
+	} {
+		user := User{ID: id}
+		if err := v.checkRoster(t.Context(), &user); err != nil || user.Position != want.Position || user.Staff != want.Staff {
+			t.Errorf("%+v, %v", user, err)
+		}
+	}
+	if err := v.checkRoster(t.Context(), &User{ID: "6"}); !errors.As(err, new(NotAllowedError)) {
+		t.Errorf("not on the roster: %v", err)
 	}
 }
 

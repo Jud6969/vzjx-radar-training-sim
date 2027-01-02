@@ -53,13 +53,15 @@ func TestLiveRoster(t *testing.T) {
 		t.Fatal(err)
 	}
 	staff := 0
-	for _, s := range members {
-		if s {
+	positions := make(map[string]int)
+	for _, m := range members {
+		positions[m.position]++
+		if m.staff {
 			staff++
 		}
 	}
 	if staff == 0 || staff == len(members) {
 		t.Error("the roles don't make sense")
 	}
-	t.Logf("%d controllers, %d of them Training Staff", len(members), staff)
+	t.Logf("%d controllers, %d of them Training Staff: %v", len(members), staff, positions)
 }

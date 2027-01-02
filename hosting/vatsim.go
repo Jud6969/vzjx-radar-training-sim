@@ -71,15 +71,24 @@ const (
 )
 
 // staffRoles are the VATUSA roles at the facility that make a controller
-// Training Staff: its instructors, mentors, training administrator, and air
-// traffic managers.
-var staffRoles = []string{"INS", "MTR", "TA", "ATM", "DATM"}
+// Training Staff. The position of someone with several is the first of them.
+var staffRoles = []struct{ role, position string }{
+	{"INS", "Instructor"},
+	{"MTR", "Mentor"},
+	{"TA", "Training Administrator"},
+	{"ATM", "Air Traffic Manager"},
+	{"DATM", "Deputy Air Traffic Manager"},
+}
 
 // User is someone who logged in and may use the program.
 type User struct {
 	ID    string // VATSIM CID
 	Name  string
 	Staff bool // Training Staff
+
+	// Position is what to call them, e.g. "Mentor" or "Visiting Controller".
+	// It doesn't decide what they may do.
+	Position string
 
 	rating string // of an account in the sandbox
 }
@@ -207,7 +216,7 @@ func (v *VATSIM) LogIn(ctx context.Context, code string) (User, string, error) {
 	if v.config.URL == vatsimSandboxURL {
 		user.rating = details.Data.VATSIM.Rating.Short
 	}
-	if user.Staff, err = v.checkRoster(ctx, user); err != nil {
+	if err := v.checkRoster(ctx, &user); err != nil {
 		return user, "", err
 	}
 	token, err := v.sign(user)
@@ -221,7 +230,7 @@ func (v *VATSIM) Check(ctx context.Context, token string) (User, string, error) 
 	if err != nil {
 		return User{}, "", ErrLoginNeeded
 	}
-	if user.Staff, err = v.checkRoster(ctx, user); err != nil {
+	if err := v.checkRoster(ctx, &user); err != nil {
 		return user, "", err
 	}
 	if age > tokenRefresh {
@@ -230,27 +239,32 @@ func (v *VATSIM) Check(ctx context.Context, token string) (User, string, error) 
 	return user, token, err
 }
 
-// checkRoster returns whether the user is Training Staff, or a NotAllowedError
+// checkRoster sets the user's Staff and Position. It returns a NotAllowedError
 // if they aren't on the roster.
-func (v *VATSIM) checkRoster(ctx context.Context, user User) (staff bool, err error) {
+func (v *VATSIM) checkRoster(ctx context.Context, user *User) error {
 	var onRoster bool
 	if v.config.URL == vatsimSandboxURL {
 		// Its accounts aren't real, so they aren't on the roster either.
-		staff = slices.Contains([]string{"I1", "I2", "I3", "SUP", "ADM"}, user.rating)
-		onRoster = staff || slices.Contains([]string{"OBS", "S1", "S2", "S3", "C1", "C2", "C3"}, user.rating)
+		if slices.Contains([]string{"I1", "I2", "I3", "SUP", "ADM"}, user.rating) {
+			onRoster, user.Staff, user.Position = true, true, "Instructor"
+		} else if slices.Contains([]string{"OBS", "S1", "S2", "S3", "C1", "C2", "C3"}, user.rating) {
+			onRoster, user.Position = true, "Guest Controller"
+		}
 	} else {
 		members, err := v.roster.get(ctx, v.lg)
 		if err != nil {
-			return false, err
+			return err
 		}
-		staff, onRoster = members[user.ID]
-		staff = staff || slices.Contains(v.config.Staff, user.ID)
+		var m member
+		m, onRoster = members[user.ID]
+		user.Staff = m.staff || (onRoster && slices.Contains(v.config.Staff, user.ID))
+		user.Position = m.position
 	}
 	if !onRoster {
-		return false, NotAllowedError(fmt.Sprintf(
+		return NotAllowedError(fmt.Sprintf(
 			"%s (%s) isn't a home or visiting controller on the v%s roster.", user.Name, user.ID, facility))
 	}
-	return staff, nil
+	return nil
 }
 
 // Tokens
@@ -274,7 +288,7 @@ func (v *VATSIM) sign(user User) (string, error) {
 	return encode(contents) + "." + encode(ssh.Marshal(sig)), nil
 }
 
-// verify returns the user that a token is for, without Staff, and its age.
+// verify returns the user that a token is for, without Staff and Position, and its age.
 func (v *VATSIM) verify(token string) (User, time.Duration, error) {
 	a, b, _ := strings.Cut(token, ".")
 	contents, err1 := base64.RawURLEncoding.DecodeString(a)
@@ -298,18 +312,24 @@ func (v *VATSIM) verify(token string) (User, time.Duration, error) {
 	return User{ID: c.CID, Name: c.Name, rating: c.Rating}, age, nil
 }
 
+// member is a controller on the roster; see User.
+type member struct {
+	staff    bool
+	position string
+}
+
 // roster is the facility's home and visiting controllers, from VATUSA.
 type roster struct {
 	url string
 
 	mu      sync.Mutex
-	members map[string]bool // CID to whether they are Training Staff
-	fetched time.Time       // when members are from
+	members map[string]member // by CID
+	fetched time.Time         // when members are from
 	tried   time.Time
 }
 
 // get returns the controllers on the roster, which the caller must not change.
-func (r *roster) get(ctx context.Context, lg *slog.Logger) (map[string]bool, error) {
+func (r *roster) get(ctx context.Context, lg *slog.Logger) (map[string]member, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if time.Since(r.fetched) > rosterRefresh && time.Since(r.tried) > 10*time.Second {
@@ -326,7 +346,7 @@ func (r *roster) get(ctx context.Context, lg *slog.Logger) (map[string]bool, err
 	return r.members, nil
 }
 
-func (r *roster) fetch(ctx context.Context) (map[string]bool, error) {
+func (r *roster) fetch(ctx context.Context) (map[string]member, error) {
 	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, r.url, nil)
@@ -335,8 +355,9 @@ func (r *roster) fetch(ctx context.Context) (map[string]bool, error) {
 	}
 	var reply struct {
 		Data []struct {
-			CID   int
-			Roles []struct{ Facility, Role string }
+			CID        int
+			Membership string // "home" or "visit"
+			Roles      []struct{ Facility, Role string }
 		}
 	}
 	if status, err := doJSON(req, &reply); err != nil {
@@ -344,16 +365,25 @@ func (r *roster) fetch(ctx context.Context) (map[string]bool, error) {
 	} else if status != http.StatusOK {
 		return nil, fmt.Errorf("status %d", status)
 	}
-	members := make(map[string]bool)
-	for _, m := range reply.Data {
-		if m.CID == 0 {
+	members := make(map[string]member)
+	for _, c := range reply.Data {
+		if c.CID == 0 {
 			continue
 		}
-		staff := false
-		for _, role := range m.Roles {
-			staff = staff || (role.Facility == facility && slices.Contains(staffRoles, role.Role))
+		m := member{position: "Guest Controller"}
+		switch c.Membership {
+		case "home":
+			m.position = "Home Controller"
+		case "visit":
+			m.position = "Visiting Controller"
 		}
-		members[strconv.Itoa(m.CID)] = staff
+		for _, s := range staffRoles {
+			if slices.Contains(c.Roles, struct{ Facility, Role string }{facility, s.role}) {
+				m = member{staff: true, position: s.position}
+				break
+			}
+		}
+		members[strconv.Itoa(c.CID)] = m
 	}
 	if len(members) == 0 {
 		// Rather than lock everyone out.
