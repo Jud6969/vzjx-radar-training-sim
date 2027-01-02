@@ -36,7 +36,7 @@ func TestLoadResources(t *testing.T) {
 // configurations afresh, so that a reload picks up a file that was added to
 // or removed from the overlay directory since the last one just as it does
 // an edited file. The overlay's file is named in lowercase to check that it
-// still replaces configurations/ZNY/ABE.json.
+// still replaces configurations/ZJX/JAX.json.
 func TestLoadRereadsFacilityConfigs(t *testing.T) {
 	if testing.Short() {
 		t.Skip("loads every scenario three times")
@@ -45,7 +45,7 @@ func TestLoadRereadsFacilityConfigs(t *testing.T) {
 	db.InitDB()
 	lg := &log.Logger{Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
 
-	installed, err := fs.ReadFile(util.GetResourcesFS(), "configurations/ZNY/ABE.json")
+	installed, err := fs.ReadFile(util.GetResourcesFS(), "configurations/ZJX/JAX.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,10 +59,10 @@ func TestLoadRereadsFacilityConfigs(t *testing.T) {
 		t.Fatal(err)
 	}
 	overlay := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(overlay, "configurations", "zny"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(overlay, "configurations", "zjx"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(overlay, "configurations", "zny", "abe.json"), contents, 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(overlay, "configurations", "zjx", "jax.json"), contents, 0o644); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { util.SetResourcesOverlay("") })
@@ -80,15 +80,15 @@ func TestLoadRereadsFacilityConfigs(t *testing.T) {
 			t.Errorf("the hash of unchanged scenario files changed")
 		}
 		hashes[overlayDir] = tables.Hash
-		for _, sg := range tables.Groups["ABE"] {
+		for _, sg := range tables.Groups["JAX"] {
 			return sg.FacilityConfig.DisableTFRRestrictionAreas
 		}
-		t.Fatal("no ABE scenario groups")
+		t.Fatal("no JAX scenario groups")
 		return false
 	}
 
 	if tfrAreasDisabled("") {
-		t.Fatal("the installed ABE configuration already disables TFR restriction areas")
+		t.Fatal("the installed JAX configuration already disables TFR restriction areas")
 	}
 	if !tfrAreasDisabled(overlay) {
 		t.Error("an overlay set after a load wasn't used")

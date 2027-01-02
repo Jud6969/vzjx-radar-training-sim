@@ -16,35 +16,31 @@ import (
 )
 
 // The SAAs are the special use airspace in the loaded geomap, the active
-// ones first; the CIFP marks P-56 active continuously, so it is hot.
+// ones first; the CIFP marks P-50 active continuously, so it is hot.
 func TestSAAs(t *testing.T) {
 	db.InitDB()
-	loadGeomap := func(facility, group string) *Scope {
-		vmf, err := videomaps.LoadLibrary(util.GetResourcesFS(), "videomaps/"+facility+".mappack")
-		if err != nil {
-			t.Fatal(err)
-		}
-		ep := &Scope{prefSet: &PreferenceSet{Current: *makeDefaultPreferences()}}
-		ep.setVideoMapGroup(vmf, group, facility)
-		return ep
+	vmf, err := videomaps.LoadLibrary(util.GetResourcesFS(), "videomaps/ZJX.mappack")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ep := &Scope{prefSet: &PreferenceSet{Current: *makeDefaultPreferences()}}
+	ep.setVideoMapGroup(vmf, "ZJX", "ZJX")
+
+	// W-497A is off the coast south-east of ZJX's airports, but its geomap
+	// covers it.
+	if !slices.ContainsFunc(ep.saas, func(a saa) bool { return a.label == "W-497A" }) {
+		t.Errorf("no W-497A among ZJX's %d SAAs", len(ep.saas))
 	}
 
-	// W-283 is off the coast well west of ZLA's airports, but ZLA's
-	// geomap covers it.
-	if ep := loadGeomap("ZLA", "ZLAA"); !slices.ContainsFunc(ep.saas, func(a saa) bool { return a.label == "W-283" }) {
-		t.Errorf("no W-283 among ZLA's %d SAAs", len(ep.saas))
-	}
-
-	ep := loadGeomap("ZDC", "MAIN")
-	i := slices.IndexFunc(ep.saas, func(a saa) bool { return a.label == "P-56" })
+	i := slices.IndexFunc(ep.saas, func(a saa) bool { return a.label == "P-50" })
 	if i < 0 {
-		t.Fatalf("no P-56 among ZDC's %d SAAs", len(ep.saas))
+		t.Fatalf("no P-50 among ZJX's %d SAAs", len(ep.saas))
 	}
-	if p56 := ep.saas[i]; !p56.hot || len(p56.altitudes) == 0 {
-		t.Errorf("P-56: hot %v, altitudes %v", p56.hot, p56.altitudes)
+	if p50 := ep.saas[i]; !p50.hot || len(p50.altitudes) == 0 {
+		t.Errorf("P-50: hot %v, altitudes %v", p50.hot, p50.altitudes)
 	}
 	if slices.ContainsFunc(ep.saas, func(a saa) bool { return a.label == "FALLON SOUTH 1 MOA" }) {
-		t.Error("a Nevada MOA is among ZDC's SAAs")
+		t.Error("a Nevada MOA is among ZJX's SAAs")
 	}
 	if first := slices.IndexFunc(ep.saas, func(a saa) bool { return !a.hot }); first >= 0 &&
 		slices.ContainsFunc(ep.saas[first:], func(a saa) bool { return a.hot }) {

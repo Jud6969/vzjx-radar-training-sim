@@ -50,7 +50,7 @@ func TestMirrorResourceDirs(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for _, d := range []string{"videomaps", "briefs/ZNY", "traffic/timetables", "Configurations/ZNY"} {
+	for _, d := range []string{"videomaps", "briefs/ZJX", "traffic/timetables", "Configurations/ZNY"} {
 		if !IsDir(filepath.Join(dir, filepath.FromSlash(d))) {
 			t.Errorf("%s wasn't created", d)
 		}

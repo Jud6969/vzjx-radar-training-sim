@@ -135,7 +135,7 @@ func TestClientBuildsServerStaticState(t *testing.T) {
 		t.Fatalf("launching the local server: %s", e.String())
 	}
 
-	const facility = "PHL"
+	const facility = "JAX"
 	groupName, catalog := util.FirstSortedMapEntry(cm.ScenarioCatalogs(cm.LocalServer, lg)[facility])
 	if catalog == nil {
 		t.Fatalf("%s: no scenarios", facility)
@@ -239,9 +239,9 @@ func TestOverlayAppliesToLocalSimsOnly(t *testing.T) {
 	db.InitDB()
 	lg := &log.Logger{Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), LogDir: t.TempDir()}
 
-	// The overlay gives every PHL scenario a range that none of them has.
+	// The overlay gives every JAX scenario a range that none of them has.
 	const overlaidRange = 77
-	installed, err := fs.ReadFile(util.BaseResourcesFS(), "scenarios/phl.json")
+	installed, err := fs.ReadFile(util.BaseResourcesFS(), "scenarios/jax.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -267,7 +267,7 @@ func TestOverlayAppliesToLocalSimsOnly(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(overlay, "scenarios"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(overlay, "scenarios", "phl.json"), contents, 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(overlay, "scenarios", "jax.json"), contents, 0o644); err != nil {
 		t.Fatal(err)
 	}
 	util.SetResourcesOverlay(overlay)
@@ -280,9 +280,9 @@ func TestOverlayAppliesToLocalSimsOnly(t *testing.T) {
 	// A stand-in for the remote server: all that matters is which server it is.
 	cm.RemoteServer = &Server{}
 
-	groupName, catalog := util.FirstSortedMapEntry(cm.ScenarioCatalogs(cm.LocalServer, lg)["PHL"])
+	groupName, catalog := util.FirstSortedMapEntry(cm.ScenarioCatalogs(cm.LocalServer, lg)["JAX"])
 	result := &server.NewSimResult{Selection: sim.ScenarioSelection{
-		Facility:     "PHL",
+		Facility:     "JAX",
 		GroupName:    groupName,
 		ScenarioName: catalog.DefaultScenario,
 		LaunchConfig: catalog.Scenarios[catalog.DefaultScenario].LaunchConfig,
@@ -303,10 +303,10 @@ func TestOverlayAppliesToLocalSimsOnly(t *testing.T) {
 	if remote.State.ScenarioRange == overlaidRange {
 		t.Error("remote sim: its state has the overlay's range")
 	}
-	if b, err := fs.ReadFile(remote.resources, "scenarios/phl.json"); err != nil || !bytes.Equal(b, installed) {
+	if b, err := fs.ReadFile(remote.resources, "scenarios/jax.json"); err != nil || !bytes.Equal(b, installed) {
 		t.Errorf("remote sim: its resources don't have the installed scenario file (%v)", err)
 	}
-	if b, err := fs.ReadFile(local.resources, "scenarios/phl.json"); err != nil || !bytes.Equal(b, contents) {
+	if b, err := fs.ReadFile(local.resources, "scenarios/jax.json"); err != nil || !bytes.Equal(b, contents) {
 		t.Errorf("local sim: its resources don't have the overlay's scenario file (%v)", err)
 	}
 

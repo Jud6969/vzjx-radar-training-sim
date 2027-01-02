@@ -128,16 +128,16 @@ func TestGetRunningSimsDoesNotWaitOnSessions(t *testing.T) {
 	}
 
 	_, sm := makeTestSimManager(t)
-	req := makeTestSimRequest(t, sm, "PHL", "KPHL Depart 27L Land 27R/35")
+	req := makeTestSimRequest(t, sm, "JAX", "KJAX East, No Vitts")
 	var result NewSimResult
 	if err := sm.NewSim(&req, &result); err != nil {
 		t.Fatal(err)
 	}
 	sd := &dispatcher{sm: sm}
 	var update SimStateUpdate
-	args := &DeconsolidateTCPArgs{ControllerToken: result.ControllerToken, TCP: "1S"}
+	args := &DeconsolidateTCPArgs{ControllerToken: result.ControllerToken, TCP: "1N"}
 	if err := sd.DeconsolidateTCP(args, &update); err != nil || update.SimErrorMessage != "" {
-		t.Fatalf("deconsolidating 1S: %v %s", err, update.SimErrorMessage)
+		t.Fatalf("deconsolidating 1N: %v %s", err, update.SimErrorMessage)
 	}
 
 	ss := sm.sessionsByName[req.NewSimName]
@@ -164,13 +164,13 @@ func TestGetRunningSimsDoesNotWaitOnSessions(t *testing.T) {
 	if !ok {
 		t.Fatalf("%s not listed in %v", req.NewSimName, running)
 	}
-	cons := rs.CurrentConsolidation["1N"]
+	cons := rs.CurrentConsolidation["1S"]
 	if !slices.Equal(cons.Initials, []string{"XX"}) ||
-		slices.ContainsFunc(cons.SecondaryTCPs, func(s sim.SecondaryTCP) bool { return s.TCP == "1S" }) {
-		t.Errorf("1N consolidation %+v, want XX signed in and 1S deconsolidated", cons)
+		slices.ContainsFunc(cons.SecondaryTCPs, func(s sim.SecondaryTCP) bool { return s.TCP == "1N" }) {
+		t.Errorf("1S consolidation %+v, want XX signed in and 1N deconsolidated", cons)
 	}
-	if p := rs.CurrentConsolidation["1S"].PrimaryTCP; p != "1S" {
-		t.Errorf("1S primary TCP %q, want 1S", p)
+	if p := rs.CurrentConsolidation["1N"].PrimaryTCP; p != "1N" {
+		t.Errorf("1N primary TCP %q, want 1N", p)
 	}
 }
 
@@ -184,7 +184,7 @@ func TestStuckSessionDoesNotWedgeServer(t *testing.T) {
 	}
 
 	_, sm := makeTestSimManager(t)
-	req := makeTestSimRequest(t, sm, "PHL", "KPHL Depart 27L Land 27R/35")
+	req := makeTestSimRequest(t, sm, "JAX", "KJAX East, No Vitts")
 	var result NewSimResult
 	if err := sm.NewSim(&req, &result); err != nil {
 		t.Fatal(err)
@@ -195,7 +195,7 @@ func TestStuckSessionDoesNotWedgeServer(t *testing.T) {
 	defer ss.mu.Unlock(ss.lg)
 
 	go sm.SignOff(result.ControllerToken)
-	go sm.ConnectToSim(&JoinSimRequest{SimName: req.NewSimName, TCW: "1S", Initials: "YY"}, &NewSimResult{})
+	go sm.ConnectToSim(&JoinSimRequest{SimName: req.NewSimName, TCW: "1N", Initials: "YY"}, &NewSimResult{})
 	go sm.GetSimStatus()
 	// Give them time to reach the session's lock. Were one to hold the
 	// manager's while it waited there, the calls below would never return.
@@ -225,7 +225,7 @@ func TestConcurrentSignOnsAtOneTCW(t *testing.T) {
 	}
 
 	_, sm := makeTestSimManager(t)
-	req := makeTestSimRequest(t, sm, "PHL", "KPHL Depart 27L Land 27R/35")
+	req := makeTestSimRequest(t, sm, "JAX", "KJAX East, No Vitts")
 	var result NewSimResult
 	if err := sm.NewSim(&req, &result); err != nil {
 		t.Fatal(err)
@@ -234,7 +234,7 @@ func TestConcurrentSignOnsAtOneTCW(t *testing.T) {
 	errs := make(chan error)
 	for _, initials := range []string{"YY", "ZZ"} {
 		go func() {
-			join := &JoinSimRequest{SimName: req.NewSimName, TCW: "1S", Initials: initials}
+			join := &JoinSimRequest{SimName: req.NewSimName, TCW: "1N", Initials: initials}
 			errs <- sm.ConnectToSim(join, &NewSimResult{})
 		}()
 	}
@@ -250,7 +250,7 @@ func TestConcurrentSignOnsAtOneTCW(t *testing.T) {
 		}
 	}
 	if signedOn != 1 || occupied != 1 {
-		t.Errorf("%d signed on and %d found 1S occupied, want one of each", signedOn, occupied)
+		t.Errorf("%d signed on and %d found 1N occupied, want one of each", signedOn, occupied)
 	}
 }
 
@@ -344,7 +344,7 @@ func TestSessionRecordsTraces(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if tr.Header.Facility != "PHL" || tr.Header.Callsign != string(callsign) {
+	if tr.Header.Facility != "JAX" || tr.Header.Callsign != string(callsign) {
 		t.Errorf("header: %+v", tr.Header)
 	}
 	ticks, commands := 0, 0
@@ -354,7 +354,7 @@ func TestSessionRecordsTraces(t *testing.T) {
 		}
 		if c := r.Command; c != nil && c.Name == "AssignHeading" {
 			commands++
-			if c.Controller != "1N" || !c.Human {
+			if c.Controller != "1S" || !c.Human {
 				t.Errorf("heading recorded from %q human %v", c.Controller, c.Human)
 			}
 		}
@@ -423,7 +423,7 @@ func TestAddLocalRestoresConfiguration(t *testing.T) {
 	_, sm := makeTestSimManager(t)
 	sm.local = true
 
-	req := makeTestSimRequest(t, sm, "PHL", "KPHL Depart 27L Land 27R/35")
+	req := makeTestSimRequest(t, sm, "JAX", "KJAX East, No Vitts")
 	var result NewSimResult
 	if err := sm.NewSim(&req, &result); err != nil {
 		t.Fatal(err)
@@ -503,7 +503,7 @@ func TestMakeSimConfigurationRejectsForeignTraffic(t *testing.T) {
 	}
 
 	lg, sm := makeTestSimManager(t)
-	req := makeTestSimRequest(t, sm, "PHL", "KPHL Depart 27L Land 27R/35")
+	req := makeTestSimRequest(t, sm, "JAX", "KJAX East, No Vitts")
 	req.LaunchConfig = deep.MustCopy(req.LaunchConfig)
 	if _, err := sm.makeSimConfiguration(&req, lg); err != nil {
 		t.Fatalf("the scenario's own launch config: %v", err)
@@ -515,13 +515,13 @@ func TestMakeSimConfigurationRejectsForeignTraffic(t *testing.T) {
 	}
 }
 
-// runSimWithHeadingCommand steps a PHL sim a few seconds, gives one of its
+// runSimWithHeadingCommand steps a JAX sim a few seconds, gives one of its
 // airborne aircraft a heading from a human controller, destroys the sim, and
 // returns the aircraft's callsign.
 func runSimWithHeadingCommand(t *testing.T, sm *SimManager) av.ADSBCallsign {
 	t.Helper()
 
-	req := makeTestSimRequest(t, sm, "PHL", "KPHL Depart 27L Land 27R/35")
+	req := makeTestSimRequest(t, sm, "JAX", "KJAX East, No Vitts")
 	var result NewSimResult
 	if err := sm.NewSim(&req, &result); err != nil {
 		t.Fatal(err)
@@ -541,7 +541,7 @@ func runSimWithHeadingCommand(t *testing.T, sm *SimManager) av.ADSBCallsign {
 		if callsign == "" {
 			t.Fatal("no airborne aircraft")
 		}
-		if res := ss.sim.RunScriptedControlCommands("1N", callsign, "H270"); res.Error != nil {
+		if res := ss.sim.RunScriptedControlCommands("1S", callsign, "H270"); res.Error != nil {
 			t.Fatalf("%s: %v", callsign, res.Error)
 		}
 		ss.sim.Step(2 * time.Second)
