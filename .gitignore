@@ -58,3 +58,5 @@ vice-logs/
 /vice.slog
 /vice.zip
 windows/*.dll
+.env
+*.env

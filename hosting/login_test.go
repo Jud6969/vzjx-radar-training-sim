@@ -170,3 +170,17 @@ func TestLoginCanceled(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+func TestParseVATSIMConfig(t *testing.T) {
+	c, err := ParseVATSIMConfig([]byte("\ufeff# comment\r\nVATSIM_URL=https://auth.vatsim.net/\r\n\r\n" +
+		"VATSIM_CLIENT_ID = 12\r\nVATSIM_CLIENT_SECRET=\"a=b#c\"\r\nVATSIM_STAFF=1, 2,3\r\n"))
+	if err != nil || c.URL != vatsimURL || c.ClientID != "12" || c.ClientSecret != "a=b#c" ||
+		strings.Join(c.Staff, " ") != "1 2 3" {
+		t.Errorf("%+v, %v", c, err)
+	}
+	for _, bad := range []string{"my-secret", "VATSIM_CLIENTID=1"} {
+		if _, err := ParseVATSIMConfig([]byte(bad)); err == nil || strings.Contains(err.Error(), "my-secret") {
+			t.Errorf("%s: %v", bad, err)
+		}
+	}
+}

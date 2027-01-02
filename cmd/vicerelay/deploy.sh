@@ -9,7 +9,7 @@ CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o "$w
 tr -d '\r' < cmd/vicerelay/vicerelay.service > "$work/vicerelay.service"
 tar -C "$work" -cz vicerelay vicerelay.service | ssh "$@" "$server" '
   set -e
-  test -s /etc/vicerelay/login.json || { echo "Put the VATSIM settings in /etc/vicerelay/login.json first; see README.md" >&2; exit 1; }
+  test -s /etc/vicerelay/vatsim.env || { echo "Put the VATSIM settings in /etc/vicerelay/vatsim.env first; see README.md" >&2; exit 1; }
   mkdir -p /opt/vicerelay && cd /opt/vicerelay && tar -xz --no-same-owner
   chmod 755 vicerelay && mv vicerelay.service /etc/systemd/system/
   systemctl daemon-reload && systemctl enable -q vicerelay && systemctl restart vicerelay

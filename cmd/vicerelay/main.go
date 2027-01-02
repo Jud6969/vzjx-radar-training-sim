@@ -9,7 +9,6 @@ package main
 import (
 	"crypto/ed25519"
 	"crypto/rand"
-	"encoding/json"
 	"encoding/pem"
 	"errors"
 	"flag"
@@ -26,7 +25,7 @@ import (
 func main() {
 	address := flag.String("listen", ":47400", "`address` to listen on")
 	keyPath := flag.String("key", "host_key", "private key `file`; made if it doesn't exist")
-	loginPath := flag.String("login", "login.json", "`file` with a hosting.VATSIMConfig as JSON")
+	loginPath := flag.String("login", ".env", "`file` with the VATSIM settings; see .env.example")
 	flag.Parse()
 
 	lg := slog.New(slog.NewTextHandler(os.Stdout, nil))
@@ -45,8 +44,8 @@ func run(address, keyPath, loginPath string, lg *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	var login hosting.VATSIMConfig
-	if err := json.Unmarshal(b, &login); err != nil {
+	login, err := hosting.ParseVATSIMConfig(b)
+	if err != nil {
 		return fmt.Errorf("%s: %w", loginPath, err)
 	}
 	auth, err := hosting.NewVATSIM(login, key, lg)

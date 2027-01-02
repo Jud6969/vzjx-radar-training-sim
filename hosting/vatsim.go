@@ -36,8 +36,8 @@ type VATSIM struct {
 	lg     *slog.Logger
 }
 
-// VATSIMConfig is what the relay needs to log users in, from a file on its
-// server.
+// VATSIMConfig is what the relay needs to log users in. It comes from a file
+// like .env.example.
 type VATSIMConfig struct {
 	URL          string // vatsimURL, or that of VATSIM's sandbox
 	ClientID     string
@@ -97,15 +97,45 @@ type NotAllowedError string
 
 func (e NotAllowedError) Error() string { return string(e) }
 
+// ParseVATSIMConfig reads the contents of a .env file: lines with NAME=value,
+// and comments that start with #.
+func ParseVATSIMConfig(b []byte) (VATSIMConfig, error) {
+	var c VATSIMConfig
+	text := strings.TrimPrefix(string(b), "\ufeff") // Notepad can add it
+	for i, line := range strings.Split(text, "\n") {
+		if line = strings.TrimSpace(line); line == "" || line[0] == '#' {
+			continue
+		}
+		name, value, ok := strings.Cut(line, "=")
+		value = strings.Trim(strings.TrimSpace(value), `"'`)
+		switch name = strings.TrimSpace(name); {
+		case !ok:
+			// Without the line itself, which may be a secret.
+			return c, fmt.Errorf("line %d isn't NAME=value", i+1)
+		case name == "VATSIM_URL":
+			c.URL = strings.TrimSuffix(value, "/")
+		case name == "VATSIM_CLIENT_ID":
+			c.ClientID = value
+		case name == "VATSIM_CLIENT_SECRET":
+			c.ClientSecret = value
+		case name == "VATSIM_STAFF":
+			c.Staff = strings.FieldsFunc(value, func(r rune) bool { return r == ',' || r == ' ' })
+		default:
+			return c, fmt.Errorf("line %d: unknown name %q", i+1, name)
+		}
+	}
+	return c, nil
+}
+
 // NewVATSIM returns a VATSIM that signs tokens with the relay's key.
 func NewVATSIM(config VATSIMConfig, key ssh.Signer, lg *slog.Logger) (*VATSIM, error) {
 	if config.ClientID == "" || config.ClientSecret == "" {
-		return nil, errors.New("the client ID or secret is missing")
+		return nil, errors.New("VATSIM_CLIENT_ID or VATSIM_CLIENT_SECRET is missing")
 	}
 	switch config.URL {
 	case vatsimURL, vatsimSandboxURL:
 	default:
-		return nil, fmt.Errorf("URL must be %s or %s", vatsimURL, vatsimSandboxURL)
+		return nil, fmt.Errorf("VATSIM_URL must be %s or %s", vatsimURL, vatsimSandboxURL)
 	}
 	return &VATSIM{config: config, key: key, roster: roster{url: rosterURL}, lg: lg}, nil
 }
