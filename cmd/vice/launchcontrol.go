@@ -28,9 +28,8 @@ import (
 // themselves live server-side and arrive in the state updates' launch slots;
 // the window only keeps its own launch counters and MIT bookkeeping.
 type LaunchControlWindow struct {
-	client            *client.ControlClient
-	lg                *log.Logger
-	selectedEmergency int
+	client *client.ControlClient
+	lg     *log.Logger
 
 	// Per-slot launch counts, and the last launch from each runway (IFR and
 	// VFR combined) and each inbound flow for the MIT and Time columns.
@@ -102,28 +101,6 @@ func (lc *LaunchControlWindow) Draw(p platform.Platform, config *Config) {
 				clear(lc.lastInbound)
 			},
 		}, p), true)
-	}
-
-	// Emergency selector row (if emergencies available)
-	if etypes := lc.client.State.Emergencies; len(etypes) > 0 {
-		emergencyLabel := func(et sim.Emergency) string {
-			return et.Name + " (" + et.ApplicableTo.String() + ")"
-		}
-		imgui.Text("Emergency:")
-		imgui.SameLine()
-		imgui.SetNextItemWidth(250)
-		if imgui.BeginCombo("##emergency", emergencyLabel(etypes[lc.selectedEmergency])) {
-			for i, em := range etypes {
-				if imgui.SelectableBoolV(emergencyLabel(em), i == lc.selectedEmergency, 0, imgui.Vec2{}) {
-					lc.selectedEmergency = i
-				}
-			}
-			imgui.EndCombo()
-		}
-		imgui.SameLine()
-		if imgui.Button("Trigger") {
-			lc.client.TriggerEmergency(etypes[lc.selectedEmergency].Name)
-		}
 	}
 
 	imgui.Separator()

@@ -99,7 +99,6 @@ type StaticState struct {
 	// fix where a virtual controller can hold the arrival; see
 	// Sim.arrivalHoldFix. Arrivals that can't be held are absent.
 	ArrivalHoldFixes map[string]map[int]string
-	Emergencies      []Emergency
 
 	Center                    math.Point2LL
 	Range                     float32
@@ -379,7 +378,6 @@ func MakeStaticState(config NewSimConfiguration) StaticState {
 		ArrivalRunways:     config.ArrivalRunways,
 		InboundFlows:       config.InboundFlows,
 		HistoricalScenario: config.HistoricalScenario,
-		Emergencies:        config.Emergencies,
 
 		Center:                    config.Center,
 		Range:                     config.Range,

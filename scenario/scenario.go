@@ -122,7 +122,6 @@ func (t *Tables) NewSimConfiguration(sel sim.ScenarioSelection, lg *log.Logger) 
 		return nil, err
 	}
 	nsc.StartTime = sel.StartTime
-	nsc.Emergencies = t.Emergencies
 	nsc.ScenarioHash = t.Hash
 
 	if nsc.Brief, err = t.Briefs.LoadBrief(sel.Facility); err != nil {
@@ -216,7 +215,6 @@ func (t *Tables) NewSimConfigurationForScenario(facility, scenarioName string) (
 		return nil, err
 	}
 	nsc.Description = scenarioName
-	nsc.Emergencies = t.Emergencies
 	nsc.PilotDelays = nav.BriefPilotDelays
 
 	return nsc, nil

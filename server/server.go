@@ -132,7 +132,8 @@ import (
 // 120: OnFrequencyAircraft.Approach, the approach's full name, replaced by ApproachId; Groundspeed replaced by IAS; added the pilot's requests and sightings; STTLogArgs.Facility and ScenarioName
 // 121: static sim state is built from the resources: not sent to clients, not saved
 // 122: added Override to flight plan and handoff RPC argument structs
-const ViceSerializeVersion = 122
+// 123: vZJX Radar Training Sim: removed emergency aircraft
+const ViceSerializeVersion = 123
 
 // ViceServerAddress is the relay that the shared server is reached through
 // while someone is hosting (see package hosting). Nothing listens on
@@ -143,8 +144,12 @@ const ViceRPCVersion = ViceSerializeVersion
 
 // ViceWeatherAddress is the official vice server. Only weather comes from it:
 // it alone has the radar images and the full history of winds. Without it,
-// sims use the weather in the resources.
-var ViceWeatherAddress = net.JoinHostPort("vice.pharr.org", strconv.Itoa(8000-90+ViceRPCVersion))
+// sims use the weather in the resources. Its port goes with the version of the
+// RPC protocol that it speaks, which is that of the vice that this one is
+// based on and not ViceRPCVersion. Change it only when merging a newer vice.
+var ViceWeatherAddress = net.JoinHostPort("vice.pharr.org", strconv.Itoa(8000-90+upstreamRPCVersion))
+
+const upstreamRPCVersion = 122
 
 const ViceHTTPServerPort = 6502
 

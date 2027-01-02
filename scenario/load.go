@@ -192,8 +192,8 @@ func loadNeighborControllers(configs *facilityConfigCache, filesystem fs.FS, sg 
 
 // Load loads all of the available scenarios from the given resources, which
 // are vice's own with or without the overlay directory, and runs the full startup
-// validation pass: the pronunciation files, video map references, arrival
-// spawn altitudes, and emergencies.json. It doesn't try to do any sort of
+// validation pass: the pronunciation files, video map references, and
+// arrival spawn altitudes. It doesn't try to do any sort of
 // meaningful error handling but it does try to continue on in the presence
 // of errors; all errors will be printed and the program will exit if there
 // are any.  We'd rather force any errors due to invalid scenario definitions
@@ -616,8 +616,6 @@ func Load(resources fs.StatFS, e *util.ErrorLogger, lg *log.Logger) *Tables {
 	}
 	lg.Infof("Missing V2 in performance database: %s", strings.Join(missing, ", "))
 
-	emergencies := loadEmergencies(resources, e)
-
 	timetableCatalog, err := traffic.LoadBuiltinTimetables(resources)
 	if err != nil {
 		e.Error(err)
@@ -632,13 +630,12 @@ func Load(resources fs.StatFS, e *util.ErrorLogger, lg *log.Logger) *Tables {
 
 	lg.Infof("scenario.Load total: %s", time.Since(start))
 	return &Tables{
-		Resources:   resources,
-		Hash:        hash,
-		Groups:      scenarioGroups,
-		Catalogs:    catalogs,
-		MapSpecs:    mapSpecs,
-		Briefs:      briefs,
-		Emergencies: emergencies,
+		Resources: resources,
+		Hash:      hash,
+		Groups:    scenarioGroups,
+		Catalogs:  catalogs,
+		MapSpecs:  mapSpecs,
+		Briefs:    briefs,
 	}
 }
 
@@ -726,92 +723,4 @@ func WXFacilities(lg *log.Logger) (wx.Facilities, error) {
 	}
 
 	return wx.MakeFacilities(airports, tracons), nil
-}
-
-// loadEmergencies loads and validates the emergencies.json resource file.
-// Errors are reported via the ErrorLogger.
-func loadEmergencies(resources fs.FS, e *util.ErrorLogger) []sim.Emergency {
-	e.Push("File emergencies.json")
-	defer e.Pop()
-
-	r, err := resources.Open("emergencies.json")
-	if err != nil {
-		e.Error(err)
-		return nil
-	}
-	defer r.Close()
-
-	var emap map[string][]sim.Emergency // "emergencies": [ ... ]
-	if err := util.UnmarshalJSON(r, &emap); err != nil {
-		e.Error(err)
-		return nil
-	}
-	emergencies := emap["emergencies"]
-
-	if len(emergencies) == 0 {
-		e.ErrorString(`No "emergencies" found`)
-		return nil
-	}
-
-	namesSeen := make(map[string]struct{})
-	for i := range emergencies {
-		em := &emergencies[i] // so we can modify it...
-
-		if _, ok := namesSeen[em.Name]; ok {
-			e.ErrorString("Duplicate emergency name %q", em.Name)
-			continue
-		}
-		namesSeen[em.Name] = struct{}{}
-
-		e.Push(em.Name)
-
-		// Default weight to 1.0 if not specified
-		if em.Weight == 0 {
-			em.Weight = 1
-		}
-
-		if em.ApplicableToString == "" {
-			e.ErrorString("missing required field 'applicable_to'")
-		} else {
-			for typeStr := range strings.SplitSeq(em.ApplicableToString, ",") {
-				typeStr = strings.TrimSpace(typeStr)
-				switch typeStr {
-				case "departure":
-					em.ApplicableTo |= sim.EmergencyApplicabilityDeparture
-				case "arrival":
-					em.ApplicableTo |= sim.EmergencyApplicabilityArrival
-				case "external":
-					em.ApplicableTo |= sim.EmergencyApplicabilityExternal
-				case "approach":
-					em.ApplicableTo |= sim.EmergencyApplicabilityApproach
-				default:
-					e.ErrorString(`invalid "applicable_to" value %q: must be one or more of "departure", "arrival", "external", "approach" (comma-separated)`,
-						typeStr)
-				}
-			}
-		}
-
-		if len(em.Stages) == 0 {
-			e.ErrorString(`no emergency "stages" defined`)
-		}
-		for i, stage := range em.Stages {
-			// transmission is required unless request_return is true
-			if stage.Transmission == "" && !stage.RequestReturn {
-				e.ErrorString(`stage %d missing required field "transmission"`, i)
-			}
-			// duration_minutes is required for all stages except the last one
-			isLastStage := i == len(em.Stages)-1
-			if !isLastStage {
-				if stage.DurationMinutes[1] == 0 {
-					e.ErrorString(`stage %d missing required field "duration_minutes"`, i)
-				}
-				if stage.DurationMinutes[0] > stage.DurationMinutes[1] {
-					e.ErrorString(`First value in "duration_minutes" cannot be greater than second`)
-				}
-			}
-		}
-		e.Pop()
-	}
-
-	return emergencies
 }

@@ -582,14 +582,6 @@ func (c *NewSimConfiguration) DrawConfigurationUI(p platform.Platform, config *C
 		}
 	}
 
-	// Emergency rate (always visible)
-	imgui.Spacing()
-	imgui.Text("Emergency aircraft rate:")
-	imgui.SameLine()
-	imgui.SetNextItemWidth(150)
-	imgui.SliderFloatV("##emergencyRate", &lc.EmergencyAircraftRate, 0, 20,
-		util.Select(lc.EmergencyAircraftRate == 0, "never", "%.1f /hr"), imgui.SliderFlagsNone)
-
 	return false
 }
 

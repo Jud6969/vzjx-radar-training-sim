@@ -569,7 +569,7 @@ func RecordPeakVFRTraffic(config NewSimConfiguration, lg *log.Logger) VFRTraffic
 	lc := &config.LaunchConfig
 	lc.TrafficSource = TrafficSourceScenario
 	lc.DepartureMode = LaunchAutomatic
-	lc.DepartureRateScale, lc.InboundFlowRateScale, lc.EmergencyAircraftRate = 0, 0, 0
+	lc.DepartureRateScale, lc.InboundFlowRateScale = 0, 0
 	lc.VFFRequestRate = 0
 
 	config.StartTime = peakVFRTime(config.StartTime, config.Airports)

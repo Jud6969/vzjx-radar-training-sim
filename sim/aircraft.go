@@ -132,8 +132,6 @@ type Aircraft struct {
 
 	RequestedFlightFollowing bool
 
-	EmergencyState *EmergencyState
-
 	LastRadioTransmission Time
 
 	// LastInstructionTime and LastInstructionFrequency record when the
@@ -519,8 +517,7 @@ func (ac *Aircraft) Update(model *wx.Model, simTime Time, arrivalMETAR *wx.METAR
 
 func (ac *Aircraft) PilotMixUp() speech.CommandIntent {
 	return speech.MixUpIntent{
-		Callsign:    ac.ADSBCallsign,
-		IsEmergency: ac.EmergencyState != nil,
+		Callsign: ac.ADSBCallsign,
 	}
 }
 

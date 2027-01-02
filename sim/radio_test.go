@@ -408,48 +408,6 @@ func TestStaleContactIsCulled(t *testing.T) {
 	}
 }
 
-// An emergency transmission is built when the stage fires but spoken later, so
-// it is the one transmission that can be saved to the user's config and read
-// back. Its arguments are typed, and JSON erases those types unless
-// RadioTransmission carries them along.
-func TestEmergencyTransmissionSurvivesSaving(t *testing.T) {
-	lg := testLogger()
-	s := NewTestSim(lg)
-	ac := MakeTestAircraft("AAL123", "22L")
-	ac.DepartureAirport = "KFRG"
-	s.Aircraft[ac.ADSBCallsign] = ac
-
-	tcp := TCP("125.0")
-	rt := speech.MakeContactTransmission(
-		"declaring an emergency, [we have|] {num} souls, request return to {airport}, level at {alt}",
-		112, ac.DepartureAirport, 4000)
-	s.enqueueEmergencyTransmission(ac.ADSBCallsign, tcp, rt)
-	for i := range s.PendingContacts[tcp] {
-		s.PendingContacts[tcp][i].ReadyTime = s.State.SimTime.Add(-time.Second)
-	}
-
-	b, err := json.Marshal(s.PendingContacts)
-	if err != nil {
-		t.Fatalf("marshal: %v", err)
-	}
-	clear(s.PendingContacts)
-	if err := json.Unmarshal(b, &s.PendingContacts); err != nil {
-		t.Fatalf("unmarshal: %v", err)
-	}
-
-	pt := s.NextPilotTransmission(E2ETCW())
-	if pt == nil {
-		t.Fatal("no pilot transmission after saving and reloading")
-	}
-	if pt.Spoken == "" || pt.Written == "" {
-		t.Fatalf("emergency transmission rendered nothing after saving: %q / %q", pt.Spoken, pt.Written)
-	}
-	if !strings.Contains(pt.Written, "KFRG") || !strings.Contains(pt.Written, "112") ||
-		!strings.Contains(pt.Written, "4,000") {
-		t.Errorf("emergency transmission lost arguments after saving: %q", pt.Written)
-	}
-}
-
 // A transmission with an argument the formatter can't handle leaves the pilot
 // silent, which to the controller looks like an aircraft ignoring them. The
 // failure has to reach the messages pane rather than only the log.
@@ -640,12 +598,7 @@ func TestPublishingPilotTransmissionsLeavesSimRandAlone(t *testing.T) {
 			f(ac)
 		}
 		s.Aircraft[ac.ADSBCallsign] = ac
-		if ty == PendingTransmissionEmergency {
-			s.enqueueEmergencyTransmission(ac.ADSBCallsign, "125.0",
-				speech.MakeContactTransmission("[declaring an emergency|mayday mayday mayday]"))
-		} else {
-			s.enqueuePilotTransmission(ac.ADSBCallsign, "125.0", ty)
-		}
+		s.enqueuePilotTransmission(ac.ADSBCallsign, "125.0", ty)
 		s.State.SimTime = s.State.SimTime.Add(time.Second)
 
 		before, err := json.Marshal(s.Rand)
@@ -757,29 +710,6 @@ func TestContactPrefixNamesControllerByPhase(t *testing.T) {
 		}
 		if !strings.Contains(rd.Written, tc.want) {
 			t.Errorf("%v: %q does not name %q", tc.progress, rd.Written, tc.want)
-		}
-	}
-}
-
-// A departure's emergency returns it to the airport it took off from, even if
-// it reaches its cruise altitude before the stage that asks to return. An
-// aircraft that wasn't climbing out when the emergency started doesn't ask.
-func TestEmergencyReturnAfterClimb(t *testing.T) {
-	for _, departing := range []bool{true, false} {
-		s := newHandoffTestSim()
-		ac, _ := newHandoffTestTrack(s, "TST400")
-		makeTestDeparture(ac, "13L")
-		ac.DepartureAirport, ac.ArrivalAirport = "KJFK", "KBOS"
-		ac.Nav.FlightState.Progress = nav.PhaseEnroute
-		ac.EmergencyState = &EmergencyState{
-			Emergency: &Emergency{Stages: []EmergencyStage{{RequestReturn: true}}},
-			Departing: departing,
-		}
-
-		s.runEmergencyStage(ac)
-
-		if returned := ac.ArrivalAirport == "KJFK"; returned != departing {
-			t.Errorf("departing %v: returned %v", departing, returned)
 		}
 	}
 }

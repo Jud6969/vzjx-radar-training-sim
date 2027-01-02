@@ -133,26 +133,6 @@ func (sd *dispatcher) RequestFlightFollowing(token string, _ *struct{}) (retErr 
 	return c.session.apply(c.sim.RequestFlightFollowing)
 }
 
-type TriggerEmergencyArgs struct {
-	ControllerToken string
-	EmergencyName   string
-}
-
-const TriggerEmergencyRPC = "Sim.TriggerEmergency"
-
-func (sd *dispatcher) TriggerEmergency(args *TriggerEmergencyArgs, _ *struct{}) (retErr error) {
-	defer sd.sm.lg.CatchAndReportCrashWithError(&retErr)
-
-	c := sd.sm.LookupController(args.ControllerToken)
-	if c == nil {
-		return ErrNoSimForControllerToken
-	}
-	return c.session.apply(func() error {
-		c.sim.TriggerEmergency(args.EmergencyName)
-		return nil
-	})
-}
-
 const FastForwardRPC = "Sim.FastForward"
 
 func (sd *dispatcher) FastForward(token string, update *SimStateUpdate) (retErr error) {

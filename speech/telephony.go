@@ -300,7 +300,6 @@ type CallsignSnippetFormatter struct{}
 // CallsignArg provides additional context for formatting callsigns.
 type CallsignArg struct {
 	Callsign           av.ADSBCallsign
-	IsEmergency        bool
 	AlwaysFullCallsign bool
 }
 
@@ -311,22 +310,18 @@ type GACallsignArg struct {
 	Callsign     av.ADSBCallsign
 	AircraftType string // e.g., "C172"
 	UseTypeForm  bool   // If true, use type+trailing3 form
-	IsEmergency  bool
 }
 
 func (CallsignSnippetFormatter) Written(arg any) (string, error) {
 	var callsign string
-	var isEmergency bool
 	var useTypeForm bool
 	var acType string
 
 	switch ca := arg.(type) {
 	case CallsignArg:
 		callsign = string(ca.Callsign)
-		isEmergency = ca.IsEmergency
 	case GACallsignArg:
 		callsign = string(ca.Callsign)
-		isEmergency = ca.IsEmergency
 		useTypeForm = ca.UseTypeForm
 		acType = ca.AircraftType
 	default:
@@ -355,16 +350,11 @@ func (CallsignSnippetFormatter) Written(arg any) (string, error) {
 		cs = db.DB.Callsigns[icao] + " " + fnum
 	}
 
-	if isEmergency {
-		cs += " (emergency)"
-	}
-
 	return cs, nil
 }
 
 func (CallsignSnippetFormatter) Spoken(r *rand.Rand, arg any) (string, error) {
 	var callsign string
-	var isEmergency bool
 	var alwaysFullCallsign bool
 	var useTypeForm bool
 	var acType string
@@ -372,11 +362,9 @@ func (CallsignSnippetFormatter) Spoken(r *rand.Rand, arg any) (string, error) {
 	switch ca := arg.(type) {
 	case CallsignArg:
 		callsign = string(ca.Callsign)
-		isEmergency = ca.IsEmergency
 		alwaysFullCallsign = ca.AlwaysFullCallsign
 	case GACallsignArg:
 		callsign = string(ca.Callsign)
-		isEmergency = ca.IsEmergency
 		useTypeForm = ca.UseTypeForm
 		acType = ca.AircraftType
 		alwaysFullCallsign = true // GA always says full identifier in type form
@@ -434,10 +422,9 @@ func (CallsignSnippetFormatter) Spoken(r *rand.Rand, arg any) (string, error) {
 		tel = tel2
 	}
 
-	// For non-emergency aircraft reading back instructions, sometimes
-	// skip the ICAO identifier and just say the flight number.
+	// For aircraft reading back instructions, sometimes skip the ICAO identifier and just say the flight number.
 	// (Disabled: set to 0% to always include the full callsign.)
-	if !isEmergency && !alwaysFullCallsign && r.Float32() < 0 {
+	if !alwaysFullCallsign && r.Float32() < 0 {
 		tel = ""
 	}
 

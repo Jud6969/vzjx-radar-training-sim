@@ -9,7 +9,6 @@ import (
 	"maps"
 	gomath "math"
 	"slices"
-	"time"
 
 	av "github.com/mmp/vice/aviation"
 	"github.com/mmp/vice/traffic"
@@ -118,8 +117,6 @@ type LaunchConfig struct {
 	// ArrivalHolds gives the fixes where center is holding arrivals; see
 	// CommonState.ArrivalHoldFixes.
 	ArrivalHolds map[string]bool
-
-	EmergencyAircraftRate float32 // Aircraft per hour
 }
 
 func MakeLaunchConfig(dep []DepartureRunway, vfrRateScale float32, vffRequestRate int32,
@@ -137,7 +134,6 @@ func MakeLaunchConfig(dep []DepartureRunway, vfrRateScale float32, vffRequestRat
 		InboundFlowRateScale:        1,
 		ArrivalPushFrequencyMinutes: 20,
 		ArrivalPushLengthMinutes:    10,
-		EmergencyAircraftRate:       0,
 	}
 
 	for icao, ap := range vfrAirports {
@@ -486,7 +482,7 @@ func (lc *LaunchConfig) Validate() error {
 
 	ok := valid(lc.DepartureRateScale) && valid(lc.InboundFlowRateScale) && valid(lc.VFRDepartureRateScale) &&
 		valid(lc.PublishedArrivalRateScale) && valid(lc.PublishedDepartureRateScale) &&
-		valid(lc.EmergencyAircraftRate) && lc.VFFRequestRate >= 0 &&
+		lc.VFFRequestRate >= 0 &&
 		util.SeqContainsAllFunc(maps.Values(lc.VFRAirportRates), valid)
 	for _, runwayRates := range lc.DepartureRates {
 		for _, categoryRates := range runwayRates {
@@ -590,15 +586,6 @@ func (s *Sim) SetLaunchConfig(tcw TCW, lc LaunchConfig, published []traffic.Flig
 
 	if lc.VFFRequestRate != old.VFFRequestRate {
 		s.NextVFFRequest = s.State.SimTime.Add(randomInitialWait(float32(lc.VFFRequestRate), s.Rand))
-	}
-
-	if lc.EmergencyAircraftRate != old.EmergencyAircraftRate {
-		if lc.EmergencyAircraftRate > 0 {
-			delay := max(5*time.Minute, randomInitialWait(lc.EmergencyAircraftRate, s.Rand))
-			s.NextEmergencyTime = s.State.SimTime.Add(delay)
-		} else {
-			s.NextEmergencyTime = Time{} // zero time = disabled
-		}
 	}
 
 	s.lg.Info("Set launch config", slog.Any("launch_config", lc))

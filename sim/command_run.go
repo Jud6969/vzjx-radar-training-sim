@@ -351,7 +351,6 @@ type aircraftQueues struct {
 	FrequencyChanges []FutureFrequencyChange
 	SquawkChanges    []FutureChangeSquawk
 	OnCourse         []FutureOnCourse
-	EmergencyUpdates []FutureEmergencyUpdate
 }
 
 // queuedFor returns copies of the aircraft's entries in the sim's queues.
@@ -368,8 +367,6 @@ func (s *Sim) queuedFor(callsign av.ADSBCallsign) aircraftQueues {
 		func(sc FutureChangeSquawk) bool { return sc.ADSBCallsign == callsign })
 	q.OnCourse = util.FilterSlice(s.FutureOnCourse,
 		func(oc FutureOnCourse) bool { return oc.ADSBCallsign == callsign })
-	q.EmergencyUpdates = util.FilterSlice(s.FutureEmergencyUpdates,
-		func(eu FutureEmergencyUpdate) bool { return eu.ADSBCallsign == callsign })
 	return deep.MustCopy(q)
 }
 
@@ -386,7 +383,6 @@ func (q aircraftQueues) without(r aircraftQueues) aircraftQueues {
 		FrequencyChanges: subtractEntries(q.FrequencyChanges, r.FrequencyChanges),
 		SquawkChanges:    subtractEntries(q.SquawkChanges, r.SquawkChanges),
 		OnCourse:         subtractEntries(q.OnCourse, r.OnCourse),
-		EmergencyUpdates: subtractEntries(q.EmergencyUpdates, r.EmergencyUpdates),
 	}
 }
 
@@ -408,7 +404,6 @@ func (s *Sim) removeQueued(callsign av.ADSBCallsign, q aircraftQueues) {
 	s.FutureFrequencyChanges = subtractEntries(s.FutureFrequencyChanges, q.FrequencyChanges)
 	s.FutureSquawkChanges = subtractEntries(s.FutureSquawkChanges, q.SquawkChanges)
 	s.FutureOnCourse = subtractEntries(s.FutureOnCourse, q.OnCourse)
-	s.FutureEmergencyUpdates = subtractEntries(s.FutureEmergencyUpdates, q.EmergencyUpdates)
 }
 
 // enqueue adds the entries of q, which are the aircraft's, to the sim's
@@ -432,7 +427,6 @@ func (s *Sim) enqueue(callsign av.ADSBCallsign, q aircraftQueues) {
 	s.FutureFrequencyChanges = append(s.FutureFrequencyChanges, q.FrequencyChanges...)
 	s.FutureSquawkChanges = append(s.FutureSquawkChanges, q.SquawkChanges...)
 	s.FutureOnCourse = append(s.FutureOnCourse, q.OnCourse...)
-	s.FutureEmergencyUpdates = append(s.FutureEmergencyUpdates, q.EmergencyUpdates...)
 }
 
 // subtractEntries returns the entries of a that are not in b. An entry that is

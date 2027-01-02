@@ -98,12 +98,10 @@ func (s *Sim) readbackCallsignSuffix(callsign av.ADSBCallsign, tcw TCW) *speech.
 			Callsign:     ac.ADSBCallsign,
 			AircraftType: ac.AircraftType,
 			UseTypeForm:  true,
-			IsEmergency:  ac.EmergencyState != nil,
 		}
 	} else {
 		csArg = speech.CallsignArg{
-			Callsign:    ac.ADSBCallsign,
-			IsEmergency: ac.EmergencyState != nil,
+			Callsign: ac.ADSBCallsign,
 		}
 	}
 	return speech.MakeReadbackTransmission("{callsign}"+heavySuper, csArg)
@@ -124,7 +122,6 @@ const (
 	PendingTransmissionFlightFollowingFull                                             // Full flight following request as the first call
 	PendingTransmissionFlightFollowingAfterGoAhead                                     // Full request after the controller's "go ahead"
 	PendingTransmissionGoAround                                                        // Go-around announcement
-	PendingTransmissionEmergency                                                       // Emergency stage transmission
 	PendingTransmissionRequestApproachClearance                                        // Pilot requesting approach clearance
 	PendingTransmissionFieldInSight                                                    // Delayed "field in sight" after "looking"
 	PendingTransmissionSpontaneousFieldInSight                                         // Unprompted "field in sight"
@@ -153,14 +150,12 @@ type PendingContact struct {
 	ID                     uint64 // Identifies the contact to the clients that say it
 	ADSBCallsign           av.ADSBCallsign
 	TCP                    TCP
-	QueuedTime             Time                      // When the pilot decided to transmit
-	ReadyTime              Time                      // When pilot is ready to transmit
-	Type                   PendingTransmissionType   // What kind of transmission
-	ReportDepartureHeading bool                      // For departures: include assigned heading
-	HasQueuedEmergency     bool                      // For departures: trigger emergency after contact
-	PrebuiltTransmission   *speech.RadioTransmission // For emergency transmissions: pre-built message
-	ATIS                   string                    // For arrivals: the ATIS letter the pilot reports, if any
-	RequestsApproach       bool                      // For arrivals: the pilot makes their ApproachRequest
+	QueuedTime             Time                    // When the pilot decided to transmit
+	ReadyTime              Time                    // When pilot is ready to transmit
+	Type                   PendingTransmissionType // What kind of transmission
+	ReportDepartureHeading bool                    // For departures: include assigned heading
+	ATIS                   string                  // For arrivals: the ATIS letter the pilot reports, if any
+	RequestsApproach       bool                    // For arrivals: the pilot makes their ApproachRequest
 }
 
 // PilotTransmission is what a pilot who has called a controller says,
@@ -230,7 +225,7 @@ func (s *Sim) contactApplies(pc PendingContact) bool {
 		return !ac.instructedSince(pc)
 
 	case PendingTransmissionTrafficInSight, PendingTransmissionGoAround,
-		PendingTransmissionEmergency, PendingTransmissionFieldInSight:
+		PendingTransmissionFieldInSight:
 		// Reports of what happened and reports the controller asked for.
 		return true
 
@@ -499,22 +494,12 @@ func (s *Sim) deliverContact(pc PendingContact, pt PilotTransmission) {
 	ac := s.Aircraft[pc.ADSBCallsign]
 
 	switch pc.Type {
-	case PendingTransmissionDeparture:
-		if pc.HasQueuedEmergency && ac.EmergencyState != nil {
-			ac.EmergencyState.CurrentStage = 0
-			s.runEmergencyStage(ac)
-		}
-
 	case PendingTransmissionArrival, PendingTransmissionPositionCheckIn:
 		if pc.ATIS != "" {
 			ac.Instructions.ReportedATIS = pc.ATIS
 		}
 		if pc.RequestsApproach {
 			s.expectApproachRequest(ac)
-		}
-		if ac.EmergencyState != nil && ac.EmergencyState.CurrentStage == -1 {
-			ac.EmergencyState.CurrentStage = 0
-			s.runEmergencyStage(ac)
 		}
 
 	case PendingTransmissionGoAround:
@@ -808,7 +793,6 @@ func (s *Sim) enqueueDepartureContact(ac *Aircraft, tcp TCP) {
 		ReadyTime:              s.State.SimTime,
 		Type:                   PendingTransmissionDeparture,
 		ReportDepartureHeading: ac.ReportDepartureHeading,
-		HasQueuedEmergency:     ac.EmergencyState != nil && ac.EmergencyState.CurrentStage == -1,
 	})
 }
 
@@ -830,18 +814,6 @@ func (s *Sim) enqueuePilotTransmission(callsign av.ADSBCallsign, tcp TCP, txType
 		TCP:          tcp,
 		ReadyTime:    s.State.SimTime,
 		Type:         txType,
-	})
-}
-
-// enqueueEmergencyTransmission adds an emergency transmission to the pending queue.
-// Emergency transmissions have a pre-built message since they're generated at trigger time.
-func (s *Sim) enqueueEmergencyTransmission(callsign av.ADSBCallsign, tcp TCP, rt *speech.RadioTransmission) {
-	s.addPendingContact(PendingContact{
-		ADSBCallsign:         callsign,
-		TCP:                  tcp,
-		ReadyTime:            s.State.SimTime,
-		Type:                 PendingTransmissionEmergency,
-		PrebuiltTransmission: rt,
 	})
 }
 
@@ -982,11 +954,6 @@ func (s *Sim) contactTransmission(pc PendingContact, ac *Aircraft, r *rand.Rand)
 	case PendingTransmissionCancelIFR:
 		rt = speech.MakeContactTransmission("[canceling IFR|cancel IFR|we'll cancel IFR]")
 
-	case PendingTransmissionEmergency:
-		t := *pc.PrebuiltTransmission
-		t.Type = speech.RadioTransmissionUnexpected // Mark as urgent for display
-		rt = &t
-
 	case PendingTransmissionEstablished:
 		rt = &speech.RadioTransmission{Type: speech.RadioTransmissionContact}
 		ac.establishedReport().Render(rt, r)
@@ -1047,14 +1014,8 @@ func contactPrefix(ac *Aircraft, ctrl *av.Controller, r *rand.Rand) *speech.Radi
 		}
 	}
 
-	// For emergency aircraft, 50% of the time add "emergency aircraft" after heavy/super
-	if ac.EmergencyState != nil && r.Bool() {
-		heavySuper += " emergency aircraft"
-	}
-
 	csArg := speech.CallsignArg{
 		Callsign:           ac.ADSBCallsign,
-		IsEmergency:        ac.EmergencyState != nil,
 		AlwaysFullCallsign: true,
 	}
 

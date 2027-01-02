@@ -66,11 +66,10 @@ type Tables struct {
 	// another.
 	Hash string
 
-	Groups      map[string]map[string]*Group
-	Catalogs    map[string]map[string]*Catalog
-	MapSpecs    map[string]*videomaps.LibrarySpec
-	Briefs      *BriefRegistry
-	Emergencies []sim.Emergency
+	Groups   map[string]map[string]*Group
+	Catalogs map[string]map[string]*Catalog
+	MapSpecs map[string]*videomaps.LibrarySpec
+	Briefs   *BriefRegistry
 }
 
 // Client-side info about the available scenarios.

@@ -270,7 +270,6 @@ func (a *app) startSim() {
 	lc.DepartureRateScale = 0
 	lc.InboundFlowRateScale = 0
 	lc.VFRDepartureRateScale = 0
-	lc.EmergencyAircraftRate = 0
 	lc.DepartureMode = sim.LaunchManual
 	lc.ArrivalMode = sim.LaunchManual
 	lc.OverflightMode = sim.LaunchManual

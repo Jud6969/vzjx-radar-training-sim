@@ -270,15 +270,13 @@ func (s SayAgainIntent) Render(rt *RadioTransmission, r *rand.Rand) {
 
 // MixUpIntent represents pilot confusion about who was addressed
 type MixUpIntent struct {
-	Callsign    av.ADSBCallsign
-	IsEmergency bool
+	Callsign av.ADSBCallsign
 }
 
 func (m MixUpIntent) Render(rt *RadioTransmission, r *rand.Rand) {
 	rt.Type = RadioTransmissionMixUp
 	csArg := CallsignArg{
 		Callsign:           m.Callsign,
-		IsEmergency:        m.IsEmergency,
 		AlwaysFullCallsign: true,
 	}
 	rt.Add("sorry, was that for {callsign}?", csArg)

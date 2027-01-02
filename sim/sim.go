@@ -117,13 +117,10 @@ type Sim struct {
 	// DeferredOnCourse holds departures that were handed off between two
 	// virtual controllers before their tracks associated; they are sent on
 	// course when association happens.
-	DeferredOnCourse       map[ACID]bool
-	FutureSquawkChanges    []FutureChangeSquawk
-	FutureEmergencyUpdates []FutureEmergencyUpdate
-	FutureFieldChecks      map[av.ADSBCallsign]*FutureFieldCheck
-	FutureTrafficChecks    map[av.ADSBCallsign]*FutureTrafficCheck
-
-	NextEmergencyTime Time
+	DeferredOnCourse    map[ACID]bool
+	FutureSquawkChanges []FutureChangeSquawk
+	FutureFieldChecks   map[av.ADSBCallsign]*FutureFieldCheck
+	FutureTrafficChecks map[av.ADSBCallsign]*FutureTrafficCheck
 
 	PilotErrorInterval time.Duration
 	LastPilotError     Time
@@ -311,8 +308,6 @@ type NewSimConfiguration struct {
 
 	WXProvider *wx.Provider
 
-	Emergencies []Emergency
-
 	HandoffIDs []HandoffID
 	// ERAMCoordination is the resolved pseudo-ERAM adaptation for this
 	// facility's TRACON computer id, or nil if none is adapted.
@@ -374,8 +369,6 @@ func NewSim(config NewSimConfiguration, lg *log.Logger) *Sim {
 
 		FutureFieldChecks:   make(map[av.ADSBCallsign]*FutureFieldCheck),
 		FutureTrafficChecks: make(map[av.ADSBCallsign]*FutureTrafficCheck),
-
-		NextEmergencyTime: util.Select(config.LaunchConfig.EmergencyAircraftRate > 0, NewSimTime(config.StartTime), Time{}),
 
 		lastSimUpdateTime: time.Now(),
 

@@ -355,7 +355,7 @@ func (s *Sim) updateState() {
 			}
 
 			// Possibly contact the departure controller
-			if ac.DepartedHere() && ((ac.DepartureContactAltitude > 0 && ac.Nav.FlightState.Altitude >= ac.DepartureContactAltitude) || (ac.DepartureContactAltitude == 0 && ac.EmergencyState != nil)) {
+			if ac.DepartedHere() && ac.DepartureContactAltitude > 0 && ac.Nav.FlightState.Altitude >= ac.DepartureContactAltitude {
 				fp := ac.FlightPlan
 				if fp == nil {
 					fp = s.STARSComputer.lookupFlightPlanBySquawk(ac.Squawk)
@@ -409,8 +409,6 @@ func (s *Sim) updateState() {
 		s.processFutureSquawkChanges()
 		s.processFutureFieldChecks()
 		s.processFutureTrafficChecks()
-
-		s.updateEmergencies()
 
 		s.checkFinalApproachSpacing()
 

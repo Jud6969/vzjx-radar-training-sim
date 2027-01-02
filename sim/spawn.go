@@ -61,11 +61,6 @@ func (s *Sim) Prespawn() {
 
 	s.NextVFFRequest = s.State.SimTime.Add(randomInitialWait(float32(s.State.LaunchConfig.VFFRequestRate), s.Rand))
 
-	if s.State.LaunchConfig.EmergencyAircraftRate > 0 {
-		delay := max(5*time.Minute, randomInitialWait(s.State.LaunchConfig.EmergencyAircraftRate, s.Rand))
-		s.NextEmergencyTime = s.State.SimTime.Add(delay)
-	}
-
 	s.lg.Info("finished aircraft prespawn")
 	fmt.Printf("Prespawn in %s, rates: dep %f arrival %f overflight %f\n", time.Since(start),
 		s.State.LaunchConfig.TotalDepartureRate(), s.State.LaunchConfig.TotalArrivalRate(),
