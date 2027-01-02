@@ -209,7 +209,7 @@ func (c *ConfigurationModalClient) Buttons() []gui.DialogButton {
 }
 
 // HostingModalClient waits for hosting to start, for which the user may have to
-// log in to Discord, and then creates the sim.
+// log in to VATSIM again, and then creates the sim.
 type HostingModalClient struct {
 	configuration *ConfigurationModalClient
 	start         *client.HostingStart
@@ -252,7 +252,7 @@ func (h *HostingModalClient) Draw() int {
 		return 1 // go on without waiting for a click
 	}
 	if h.start.WaitingForLogin() {
-		imgui.Text("Log in with Discord in your browser to host.")
+		imgui.Text("Your login has expired. Log in with VATSIM in your browser to host.")
 	} else {
 		imgui.Text("Starting...")
 	}

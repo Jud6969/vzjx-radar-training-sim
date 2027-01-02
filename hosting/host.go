@@ -8,7 +8,6 @@ import (
 	"context"
 	"errors"
 	"net"
-	"strings"
 	"sync"
 	"time"
 
@@ -42,46 +41,29 @@ type Host struct {
 	id    string
 }
 
-// errRefused is the relay's reason for not letting the user host.
-type errRefused string
-
-func (e errRefused) Error() string { return string(e) }
-
-// Start logs the user in to Discord if need be, and then runs a server with the
-// given scenarios that others can reach through the relay at address. It can
-// take as long as the user does to log in, and calls waiting with whether that
-// is what it is waiting for.
+// Start runs a server with the given scenarios that others can reach through
+// the relay at address. The user must have logged in. If their login has expired
+// since, Start has them log in again, which can take as long as they do; it
+// calls waiting with whether that is what it is waiting for.
 func Start(ctx context.Context, address string, tables *scenario.Tables, openBrowser func(url string) error,
 	waiting func(login bool), lg *log.Logger) (*Host, error) {
-	token, err := savedToken(ctx)
-	if err != nil {
+	if l := loadLogin(); l != nil {
+		if h, err := start(ctx, address, l.Token, tables, lg); !errors.Is(err, ErrLoginNeeded) {
+			return h, err
+		}
+		forgetLogin()
+	}
+
+	waiting(true)
+	if _, err := Login(ctx, address, false, openBrowser); err != nil {
 		return nil, err
 	}
-	for attempt := 0; ; attempt++ {
-		saved := token != ""
-		if !saved {
-			waiting(true)
-			var err error
-			if token, err = login(ctx, openBrowser); err != nil {
-				return nil, err
-			}
-			waiting(false)
-		}
-		h, err := start(ctx, address, token, tables, lg)
-		if refused := errRefused(""); errors.As(err, &refused) {
-			if strings.HasPrefix(string(refused), errLogin) {
-				forgetLogin()
-				if saved && attempt == 0 {
-					token = ""
-					continue
-				}
-			} else if strings.HasPrefix(string(refused), errNoPermission) {
-				// The role may be on another of the user's accounts.
-				forgetLogin()
-			}
-		}
-		return h, err
+	waiting(false)
+	l := loadLogin()
+	if l == nil {
+		return nil, errors.New("Unable to save the login")
 	}
+	return start(ctx, address, l.Token, tables, lg)
 }
 
 func start(ctx context.Context, address, token string, tables *scenario.Tables, lg *log.Logger) (*Host, error) {
@@ -130,13 +112,10 @@ func (h *Host) connect(ctx context.Context) (<-chan ssh.NewChannel, error) {
 
 	timeout := time.AfterFunc(20*time.Second, func() { relay.Close() })
 	defer timeout.Stop()
-	ok, reply, err := relay.conn.SendRequest(hostRequest, true, []byte(h.token))
+	id, err := relay.request(hostRequest, h.token)
 	if err != nil {
 		relay.Close()
-		return nil, errors.New("Lost the connection to the relay server")
-	} else if !ok {
-		relay.Close()
-		return nil, errRefused(reply)
+		return nil, err
 	}
 	relay.KeepAlive()
 
@@ -146,7 +125,7 @@ func (h *Host) connect(ctx context.Context) (<-chan ssh.NewChannel, error) {
 		relay.Close()
 		return nil, h.ctx.Err()
 	}
-	h.relay, h.id = relay, string(reply)
+	h.relay, h.id = relay, id
 	return controllers, nil
 }
 
@@ -176,7 +155,8 @@ func (h *Host) serve(controllers <-chan ssh.NewChannel) {
 			var err error
 			if controllers, err = h.connect(h.ctx); err != nil {
 				h.lg.Warnf("reconnecting to the relay: %v", err)
-				if errors.As(err, new(errRefused)) {
+				if errors.As(err, new(errRefused)) || errors.As(err, new(NotAllowedError)) ||
+					errors.Is(err, ErrLoginNeeded) {
 					delay = refusedRetryDelay
 				}
 			}

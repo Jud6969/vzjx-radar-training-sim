@@ -9,6 +9,7 @@ package main
 import (
 	"crypto/ed25519"
 	"crypto/rand"
+	"encoding/json"
 	"encoding/pem"
 	"errors"
 	"flag"
@@ -25,26 +26,39 @@ import (
 func main() {
 	address := flag.String("listen", ":47400", "`address` to listen on")
 	keyPath := flag.String("key", "host_key", "private key `file`; made if it doesn't exist")
+	loginPath := flag.String("login", "login.json", "`file` with a hosting.VATSIMConfig as JSON")
 	flag.Parse()
 
 	lg := slog.New(slog.NewTextHandler(os.Stdout, nil))
-	if err := run(*address, *keyPath, lg); err != nil {
+	if err := run(*address, *keyPath, *loginPath, lg); err != nil {
 		lg.Error("exiting", "error", err)
 		os.Exit(1)
 	}
 }
 
-func run(address, keyPath string, lg *slog.Logger) error {
+func run(address, keyPath, loginPath string, lg *slog.Logger) error {
 	key, err := loadKey(keyPath)
 	if err != nil {
 		return fmt.Errorf("%s: %w", keyPath, err)
+	}
+	b, err := os.ReadFile(loginPath)
+	if err != nil {
+		return err
+	}
+	var login hosting.VATSIMConfig
+	if err := json.Unmarshal(b, &login); err != nil {
+		return fmt.Errorf("%s: %w", loginPath, err)
+	}
+	auth, err := hosting.NewVATSIM(login, key, lg)
+	if err != nil {
+		return fmt.Errorf("%s: %w", loginPath, err)
 	}
 	l, err := net.Listen("tcp", address)
 	if err != nil {
 		return err
 	}
 	lg.Info("listening", "address", address, "key", string(ssh.MarshalAuthorizedKey(key.PublicKey())))
-	return hosting.NewRelay(key, hosting.CheckDiscordRole, lg).Serve(l)
+	return hosting.NewRelay(key, auth, lg).Serve(l)
 }
 
 func loadKey(path string) (ssh.Signer, error) {

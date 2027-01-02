@@ -30,8 +30,27 @@ import (
 	"golang.org/x/crypto/ssh"
 )
 
-// startRelay runs a relay that lets tokens that start with "ok" host, each as
-// its own user, and returns its address.
+// fakeAuthority lets tokens and codes that start with "ok" in, each as its own
+// user. They are Training Staff unless it is "ok student".
+type fakeAuthority struct{}
+
+func (fakeAuthority) LoginURL() string { return vatsimSandboxURL + "/oauth/authorize?client_id=1" }
+
+func (fakeAuthority) LogIn(_ context.Context, code string) (User, string, error) {
+	if code == "stranger" {
+		return User{}, "", NotAllowedError("not on the roster")
+	}
+	return User{ID: code, Staff: true}, code, nil
+}
+
+func (fakeAuthority) Check(_ context.Context, token string) (User, string, error) {
+	if !strings.HasPrefix(token, "ok") {
+		return User{}, "", ErrLoginNeeded
+	}
+	return User{ID: token, Staff: token != "ok student"}, token + "+", nil
+}
+
+// startRelay runs a relay with a fakeAuthority and returns its address.
 func startRelay(t *testing.T) string {
 	t.Helper()
 	_, private, err := ed25519.GenerateKey(rand.Reader)
@@ -42,18 +61,12 @@ func startRelay(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	check := func(_ context.Context, token string) (User, error) {
-		if !strings.HasPrefix(token, "ok") {
-			return User{}, errors.New("no role")
-		}
-		return User{ID: token}, nil
-	}
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { l.Close() })
-	go NewRelay(key, check, slog.New(slog.NewTextHandler(io.Discard, nil))).Serve(l)
+	go NewRelay(key, fakeAuthority{}, slog.New(slog.NewTextHandler(io.Discard, nil))).Serve(l)
 
 	realKey := relayHostKey
 	relayHostKey = string(ssh.MarshalAuthorizedKey(key.PublicKey()))
@@ -129,7 +142,7 @@ func TestRelay(t *testing.T) {
 
 	// Without permission, neither hosting nor making up a host works.
 	ok, reply, err := friend.conn.SendRequest(hostRequest, true, []byte("bad"))
-	if err != nil || ok || string(reply) != "no role" {
+	if err != nil || ok || parseRefusal(reply) != ErrLoginNeeded {
 		t.Fatalf("bad token: %v %q %v", ok, reply, err)
 	}
 	if _, err := friend.Join("nobody"); err == nil {
@@ -145,7 +158,7 @@ func TestRelay(t *testing.T) {
 	expectHosts(t, friend, a)
 	other := dialRelay(t, address)
 	ok, reply, err = other.conn.SendRequest(hostRequest, true, []byte("ok B"))
-	if err != nil || ok || !strings.HasPrefix(string(reply), "Someone else is hosting") {
+	if err != nil || ok || !strings.HasPrefix(parseRefusal(reply).Error(), "Someone else is hosting") {
 		t.Fatalf("second host: %v %q %v", ok, reply, err)
 	}
 	conn, err := friend.Join(a)
@@ -265,8 +278,11 @@ func TestHost(t *testing.T) {
 		t.Fatal(e.String())
 	}
 
-	if _, err := start(t.Context(), address, "bad", tables, lg); !errors.As(err, new(errRefused)) {
+	if _, err := start(t.Context(), address, "bad", tables, lg); !errors.Is(err, ErrLoginNeeded) {
 		t.Fatalf("bad token: got %v", err)
+	}
+	if _, err := start(t.Context(), address, "ok student", tables, lg); !errors.As(err, new(NotAllowedError)) {
+		t.Fatalf("not Training Staff: got %v", err)
 	}
 	h, err := start(t.Context(), address, "ok", tables, lg)
 	if err != nil {

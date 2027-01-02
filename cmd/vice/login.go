@@ -18,11 +18,11 @@ import (
 	"github.com/pkg/browser"
 )
 
-// logIn shows the login window until the user has logged in to Discord with an
+// logIn shows the login window until the user has logged in to VATSIM with an
 // account that may use the program, and returns what they may do. It returns
 // nil if they quit instead.
-func logIn(p platform.Platform, lg *log.Logger) *hosting.Pass {
-	c := &LoginModalClient{lg: lg, cancel: func() {}}
+func logIn(relayAddress string, p platform.Platform, lg *log.Logger) *hosting.Pass {
+	c := &LoginModalClient{relayAddress: relayAddress, lg: lg, cancel: func() {}}
 	d := gui.NewModalDialog(c, p)
 	gui.RunDialogEventLoop(p, ui.font, d, func() bool { return d.Closed() || p.ShouldStop() })
 	c.cancel()
@@ -40,7 +40,7 @@ const (
 	loginInBrowser                   // waiting for the user to log in there
 	loginCanceling                   // until the login in the browser ends
 	loginRefused                     // the account may not use the program
-	loginFailed                      // e.g. since Discord is down
+	loginFailed                      // e.g. since the relay is down
 )
 
 type loginResult struct {
@@ -50,12 +50,13 @@ type loginResult struct {
 
 // LoginModalClient is the login window.
 type LoginModalClient struct {
-	lg     *log.Logger
-	state  loginState
-	err    error // for loginNeeded, loginRefused, and loginFailed; may be nil
-	cancel context.CancelFunc
-	result chan loginResult
-	pass   *hosting.Pass
+	relayAddress string
+	lg           *log.Logger
+	state        loginState
+	err          error // for loginNeeded, loginRefused, and loginFailed; may be nil
+	cancel       context.CancelFunc
+	result       chan loginResult
+	pass         *hosting.Pass
 }
 
 func (l *LoginModalClient) Title() string { return "vZJX Radar Training Sim" }
@@ -64,12 +65,14 @@ func (l *LoginModalClient) Opening() { l.check() }
 
 // check checks the roles of the user who last logged in.
 func (l *LoginModalClient) check() {
-	l.run(loginChecking, 20*time.Second, hosting.CheckLogin)
+	l.run(loginChecking, 45*time.Second, func(ctx context.Context) (hosting.Pass, error) {
+		return hosting.CheckLogin(ctx, l.relayAddress)
+	})
 }
 
-func (l *LoginModalClient) logIn() {
+func (l *LoginModalClient) logIn(otherAccount bool) {
 	l.run(loginInBrowser, 10*time.Minute, func(ctx context.Context) (hosting.Pass, error) {
-		return hosting.Login(ctx, browser.OpenURL)
+		return hosting.Login(ctx, l.relayAddress, otherAccount, browser.OpenURL)
 	})
 }
 
@@ -100,7 +103,7 @@ func (l *LoginModalClient) update() {
 	switch {
 	case r.err == nil:
 		l.pass = &r.pass
-		l.lg.Info("logged in", "staff", r.pass.Staff)
+		l.lg.Info("logged in", "staff", r.pass.User.Staff)
 	case canceled, errors.Is(r.err, hosting.ErrLoginNeeded):
 		l.state, l.err = loginNeeded, nil
 	case errors.As(r.err, new(hosting.NotAllowedError)):
@@ -123,14 +126,14 @@ func (l *LoginModalClient) Buttons() []gui.DialogButton {
 	}
 	switch l.state {
 	case loginNeeded:
-		return []gui.DialogButton{quit, again("Log in with Discord", l.logIn)}
+		return []gui.DialogButton{quit, again("Log in with VATSIM", func() { l.logIn(false) })}
 	case loginInBrowser:
 		return []gui.DialogButton{quit, again("Cancel", func() {
 			l.cancel()
 			l.state = loginCanceling
 		})}
 	case loginRefused:
-		return []gui.DialogButton{quit, again("Try another account", l.logIn)}
+		return []gui.DialogButton{quit, again("Try another account", func() { l.logIn(true) })}
 	case loginFailed:
 		return []gui.DialogButton{quit, again("Try again", l.check)}
 	default:
@@ -157,15 +160,13 @@ func (l *LoginModalClient) Draw() int {
 	}
 	switch l.state {
 	case loginChecking:
-		imgui.Text("Checking your Discord login...")
+		imgui.Text("Checking your VATSIM login...")
 	case loginNeeded:
-		imgui.Text("Log in with the Discord account that you use in the vZJX server.")
+		imgui.Text("Log in with your VATSIM account to continue.")
 	case loginInBrowser:
-		imgui.Text("Log in with Discord in your browser, then come back here.")
+		imgui.Text("Log in with VATSIM in your browser, then come back here.")
 	case loginCanceling:
 		imgui.Text("Canceling...")
-	case loginRefused:
-		imgui.Text("On the Discord page, click \"Not you?\" to use another account.")
 	}
 	return -1
 }

@@ -28,18 +28,19 @@ const (
 	handshakeTimeout   = 10 * time.Second
 )
 
-// User is a Discord user who may host.
-type User struct {
-	ID, Name string
+// Authority logs users in. Its errors are for the user: ErrLoginNeeded, a
+// NotAllowedError, or a problem that may pass. VATSIM is the real one.
+type Authority interface {
+	LoginURL() string
+	LogIn(ctx context.Context, code string) (user User, token string, err error)
+	Check(ctx context.Context, token string) (user User, newToken string, err error)
 }
 
 // Relay is the server that connects controllers to hosts. cmd/vicerelay runs it.
 type Relay struct {
 	config *ssh.ServerConfig
-	// check returns the user that a Discord access token is for, or an error
-	// to show them if they may not host.
-	check func(ctx context.Context, token string) (User, error)
-	lg    *slog.Logger
+	auth   Authority
+	lg     *slog.Logger
 
 	mu        sync.Mutex
 	hosts     map[string]*relayHost // by ID; at most one
@@ -52,13 +53,13 @@ type relayHost struct {
 	user User
 }
 
-func NewRelay(key ssh.Signer, check func(context.Context, string) (User, error), lg *slog.Logger) *Relay {
+func NewRelay(key ssh.Signer, auth Authority, lg *slog.Logger) *Relay {
 	// Anyone may connect, to join sims. Hosting is checked by hostRequest.
 	config := &ssh.ServerConfig{NoClientAuth: true}
 	config.AddHostKey(key)
 	return &Relay{
 		config:    config,
-		check:     check,
+		auth:      auth,
 		lg:        lg,
 		hosts:     make(map[string]*relayHost),
 		addresses: make(map[string]int),
@@ -131,30 +132,59 @@ func (r *Relay) serveConn(c net.Conn) {
 		case listRequest:
 			list, _ := json.Marshal(r.list())
 			req.Reply(true, list)
+		case loginURLRequest:
+			req.Reply(true, []byte(r.auth.LoginURL()))
+		case loginRequest, checkRequest:
+			user, token, err := r.check(req.Type, string(req.Payload))
+			if err != nil {
+				req.Reply(false, makeRefusal(err))
+				continue
+			}
+			reply, _ := json.Marshal(loginReply{User: user, Token: token})
+			req.Reply(true, reply)
 		case hostRequest:
 			if hostID != "" {
-				req.Reply(false, []byte("Already hosting"))
+				req.Reply(false, makeRefusal(errors.New("Already hosting")))
 				continue
 			}
-			ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-			user, err := r.check(ctx, string(req.Payload))
-			cancel()
+			user, _, err := r.check(req.Type, string(req.Payload))
+			if err == nil && !user.Staff {
+				err = NotAllowedError("Only vZJX Training Staff can start sessions")
+			}
+			if err == nil {
+				hostID, err = r.addHost(conn, user)
+			}
 			if err != nil {
-				r.lg.Info("refused host", "user", user.ID, "name", user.Name, "reason", err)
-				req.Reply(false, []byte(err.Error()))
-				continue
-			}
-			if hostID, err = r.addHost(conn, user); err != nil {
-				req.Reply(false, []byte(err.Error()))
+				req.Reply(false, makeRefusal(err))
 				continue
 			}
 			req.Reply(true, []byte(hostID))
+		case oldHostRequest:
+			req.Reply(false, []byte("This version is too old to host. Get the latest one."))
 		default:
 			if req.WantReply {
 				req.Reply(req.Type == keepaliveRequest, nil)
 			}
 		}
 	}
+}
+
+// check returns who sent a request, given its payload, and the token that they
+// should use from now on.
+func (r *Relay) check(request, payload string) (User, string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), checkTimeout)
+	defer cancel()
+	f := r.auth.Check
+	if request == loginRequest {
+		f = r.auth.LogIn
+	}
+	user, token, err := f(ctx, payload)
+	if err != nil {
+		r.lg.Info("refused", "request", request, "user", user.ID, "name", user.Name, "reason", err)
+	} else if request == loginRequest {
+		r.lg.Info("logged in", "user", user.ID, "name", user.Name, "staff", user.Staff)
+	}
+	return user, token, err
 }
 
 func (r *Relay) list() hostList {

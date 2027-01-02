@@ -576,7 +576,7 @@ func runGUI(config *Config, configErr error, lg *log.Logger) error {
 	}
 	warnUnreadOverlayFiles(plat, lg)
 
-	pass := logIn(plat, lg)
+	pass := logIn(*serverAddress, plat, lg)
 	if pass == nil {
 		return nil // quit
 	}

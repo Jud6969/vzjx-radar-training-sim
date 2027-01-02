@@ -4,7 +4,8 @@ After=network-online.target
 Wants=network-online.target
 
 [Service]
-ExecStart=/opt/vicerelay/vicerelay -listen :47400 -key /var/lib/vicerelay/host_key
+ExecStart=/opt/vicerelay/vicerelay -listen :47400 -key /var/lib/vicerelay/host_key -login %d/login.json
+LoadCredential=login.json:/etc/vicerelay/login.json
 DynamicUser=yes
 StateDirectory=vicerelay
 StateDirectoryMode=0700

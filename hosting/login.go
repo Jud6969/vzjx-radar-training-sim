@@ -7,7 +7,6 @@ package hosting
 import (
 	"context"
 	"crypto/rand"
-	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -25,22 +24,39 @@ import (
 )
 
 const (
-	// The Discord application allows only this redirect.
+	// VATSIM allows only this redirect, which is set for the client there.
 	loginAddress  = "127.0.0.1:47480"
 	loginRedirect = "http://" + loginAddress + "/callback"
 	loginTimeout  = 5 * time.Minute
 
-	loginFileName = "discord-login.json"
+	loginFileName = "vatsim-login.json"
+
+	// onlyStaffStartSessions is whether controllers who aren't Training Staff
+	// can only join sessions and not start any, not even for themselves. The
+	// relay requires Training Staff for shared ones either way.
+	onlyStaffStartSessions = true
+
+	// passLifetime is how long the last check of a login counts if the relay,
+	// or a server that it asks, can't be reached.
+	passLifetime = 24 * time.Hour
 )
 
-type discordTokens struct {
-	AccessToken  string    `json:"access_token"`
-	RefreshToken string    `json:"refresh_token"`
-	ExpiresIn    int       `json:"expires_in,omitempty"`
-	Expires      time.Time `json:"expires"`
+// Pass is the result of checking a user's login.
+type Pass struct {
+	User    User
+	Checked time.Time
+}
 
-	// Pass is the result of the last check of the user's roles.
-	Pass *Pass `json:"pass,omitempty"`
+// MayStartSessions reports whether the user may start sessions, for themselves
+// or for others to join. Everyone with a pass may join them.
+func (p Pass) MayStartSessions() bool {
+	return p.User.Staff || !onlyStaffStartSessions
+}
+
+// savedLogin is the user's last login, as vice keeps it in a file.
+type savedLogin struct {
+	Token string
+	Pass  Pass
 }
 
 func loginFile() (string, error) {
@@ -51,12 +67,12 @@ func loginFile() (string, error) {
 	return filepath.Join(dir, loginFileName), nil
 }
 
-func (t *discordTokens) save() error {
+func (l *savedLogin) save() error {
 	path, err := loginFile()
 	if err != nil {
 		return err
 	}
-	b, err := json.Marshal(t)
+	b, err := json.Marshal(l)
 	if err != nil {
 		return err
 	}
@@ -66,8 +82,8 @@ func (t *discordTokens) save() error {
 	return os.WriteFile(path, b, 0o600)
 }
 
-// savedLogin returns the last login, or nil if there is none.
-func savedLogin() *discordTokens {
+// loadLogin returns the last login, or nil if there is none.
+func loadLogin() *savedLogin {
 	path, err := loginFile()
 	if err != nil {
 		return nil
@@ -76,39 +92,11 @@ func savedLogin() *discordTokens {
 	if err != nil {
 		return nil
 	}
-	var t discordTokens
-	if json.Unmarshal(b, &t) != nil {
+	var l savedLogin
+	if json.Unmarshal(b, &l) != nil || l.Token == "" {
 		return nil
 	}
-	return &t
-}
-
-// savedToken returns the access token of the last login, renewing it if it is
-// about to expire, or "" if the user has to log in. The error is
-// errDiscordUnavailable if it isn't known which.
-func savedToken(ctx context.Context) (string, error) {
-	t := savedLogin()
-	if t == nil || t.AccessToken == "" {
-		return "", nil
-	}
-	if time.Until(t.Expires) > 24*time.Hour {
-		return t.AccessToken, nil
-	}
-	renewed, err := requestTokens(ctx, url.Values{
-		"grant_type":    {"refresh_token"},
-		"refresh_token": {t.RefreshToken},
-	})
-	if errors.Is(err, errDiscordUnavailable) {
-		if time.Until(t.Expires) > time.Minute {
-			return t.AccessToken, nil
-		}
-		return "", err
-	} else if err != nil {
-		return "", nil
-	}
-	renewed.Pass = t.Pass
-	renewed.save()
-	return renewed.AccessToken, nil
+	return &l
 }
 
 func forgetLogin() {
@@ -117,18 +105,100 @@ func forgetLogin() {
 	}
 }
 
-// login has the user log in to Discord in their browser and returns an access
-// token.
-func login(ctx context.Context, openBrowser func(url string) error) (string, error) {
+// CheckLogin has the relay at address check the user's last login. It returns
+// ErrLoginNeeded if they have to log in, and a NotAllowedError if they may not
+// use the program. After any other error it is worth trying again.
+func CheckLogin(ctx context.Context, address string) (Pass, error) {
+	l := loadLogin()
+	if l == nil {
+		return Pass{}, ErrLoginNeeded
+	}
+	pass, err := askForPass(ctx, address, checkRequest, l.Token)
+	switch {
+	case err == nil:
+		return pass, nil
+	case errors.Is(err, ErrLoginNeeded), errors.As(err, new(NotAllowedError)):
+		forgetLogin()
+	default:
+		if age := time.Since(l.Pass.Checked); age >= 0 && age < passLifetime {
+			return l.Pass, nil
+		}
+	}
+	return Pass{}, err
+}
+
+// Login has the user log in to VATSIM in their browser, with the relay at
+// address checking them. VATSIM's page doesn't ask them anything if they are
+// logged in there already, unless otherAccount is set. The errors are those of
+// CheckLogin and of the login.
+func Login(ctx context.Context, address string, otherAccount bool, openBrowser func(url string) error) (Pass, error) {
+	link, err := request(ctx, address, loginURLRequest, "")
+	if err != nil {
+		return Pass{}, err
+	}
+	if otherAccount {
+		link += "&prompt=login"
+	}
+	code, err := codeFromBrowser(ctx, link, openBrowser)
+	if err != nil {
+		return Pass{}, err
+	}
+	return askForPass(ctx, address, loginRequest, code)
+}
+
+// askForPass sends the relay a request that it answers with a loginReply, and
+// saves the login.
+func askForPass(ctx context.Context, address, name, payload string) (Pass, error) {
+	b, err := request(ctx, address, name, payload)
+	if err != nil {
+		return Pass{}, err
+	}
+	var reply loginReply
+	if err := json.Unmarshal([]byte(b), &reply); err != nil || reply.Token == "" {
+		return Pass{}, errUnavailable
+	}
+	l := savedLogin{Token: reply.Token, Pass: Pass{User: reply.User, Checked: time.Now()}}
+	// Without the file, the user only has to log in again next time.
+	l.save()
+	return l.Pass, nil
+}
+
+// request sends the relay one request and returns the reply.
+func request(ctx context.Context, address, name, payload string) (string, error) {
+	c, err := Dial(ctx, address)
+	if err != nil {
+		return "", err
+	}
+	defer c.Close()
+	ctx, cancel := context.WithTimeout(ctx, 2*checkTimeout)
+	defer cancel()
+	defer context.AfterFunc(ctx, func() { c.Close() })()
+	reply, err := c.request(name, payload)
+	if ctx.Err() == context.Canceled {
+		err = ctx.Err()
+	}
+	return reply, err
+}
+
+// codeFromBrowser has the user log in on the page at link, which then sends
+// their browser to this PC with a code, and returns the code.
+func codeFromBrowser(ctx context.Context, link string, openBrowser func(url string) error) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, loginTimeout)
 	defer cancel()
 
-	l, err := net.Listen("tcp", loginAddress)
-	if err != nil {
-		return "", errors.New("Unable to log in: another vice on this PC may be waiting for a login")
+	// The relay's word is not enough to open just anything.
+	if !strings.HasPrefix(link, vatsimURL+"/") && !strings.HasPrefix(link, vatsimSandboxURL+"/") {
+		return "", errUnavailable
 	}
 
-	state, verifier := randomString(), randomString()
+	l, err := net.Listen("tcp", loginAddress)
+	if err != nil {
+		return "", errors.New("Unable to log in: another copy of the sim on this PC may be waiting for a login")
+	}
+
+	var b [32]byte
+	rand.Read(b[:])
+	state := base64.RawURLEncoding.EncodeToString(b[:])
 	type result struct {
 		code string
 		err  error
@@ -146,10 +216,10 @@ func login(ctx context.Context, openBrowser func(url string) error) (string, err
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			res := result{code: q.Get("code")}
 			if res.code == "" {
-				res.err = errors.New("The Discord login was canceled")
+				res.err = errors.New("The VATSIM login was canceled")
 				io.WriteString(w, "<title>vZJX Radar Training Sim</title><p>The login was canceled. You can close this page.")
 			} else {
-				io.WriteString(w, "<title>vZJX Radar Training Sim</title><p>You're logged in. You can close this page and go back to the sim.")
+				io.WriteString(w, "<title>vZJX Radar Training Sim</title><p>Thanks! You can close this page and go back to the sim.")
 			}
 			select {
 			case results <- res:
@@ -167,73 +237,16 @@ func login(ctx context.Context, openBrowser func(url string) error) (string, err
 		}
 	}()
 
-	challenge := sha256.Sum256([]byte(verifier))
-	link := "https://discord.com/oauth2/authorize?" + url.Values{
-		"client_id":             {DiscordClientID},
-		"response_type":         {"code"},
-		"redirect_uri":          {loginRedirect},
-		"scope":                 {"identify guilds.members.read"},
-		"state":                 {state},
-		"code_challenge":        {base64.RawURLEncoding.EncodeToString(challenge[:])},
-		"code_challenge_method": {"S256"},
-	}.Encode()
-	if err := openBrowser(link); err != nil {
+	if err := openBrowser(link + "&state=" + url.QueryEscape(state)); err != nil {
 		return "", fmt.Errorf("Unable to open the browser: %w", err)
 	}
-
 	select {
 	case <-ctx.Done():
 		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-			return "", errors.New("The Discord login timed out")
+			return "", errors.New("The VATSIM login timed out")
 		}
 		return "", ctx.Err()
 	case res := <-results:
-		if res.err != nil {
-			return "", res.err
-		}
-		t, err := requestTokens(ctx, url.Values{
-			"grant_type":    {"authorization_code"},
-			"code":          {res.code},
-			"redirect_uri":  {loginRedirect},
-			"code_verifier": {verifier},
-		})
-		if err != nil {
-			return "", err
-		}
-		// Without the file, the user only has to log in again next time.
-		t.save()
-		return t.AccessToken, nil
+		return res.code, res.err
 	}
-}
-
-func requestTokens(ctx context.Context, form url.Values) (*discordTokens, error) {
-	form.Set("client_id", DiscordClientID)
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, discordAPI+"/oauth2/token",
-		strings.NewReader(form.Encode()))
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.Header.Set("User-Agent", discordUserAgent)
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return nil, errDiscordUnavailable
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode >= http.StatusInternalServerError || resp.StatusCode == http.StatusTooManyRequests {
-		return nil, errDiscordUnavailable
-	}
-	var t discordTokens
-	if resp.StatusCode != http.StatusOK ||
-		json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&t) != nil || t.AccessToken == "" {
-		return nil, fmt.Errorf("Discord refused the login (%s)", resp.Status)
-	}
-	t.Expires, t.ExpiresIn = time.Now().Add(time.Duration(t.ExpiresIn)*time.Second), 0
-	return &t, nil
-}
-
-func randomString() string {
-	var b [32]byte
-	rand.Read(b[:])
-	return base64.RawURLEncoding.EncodeToString(b[:])
 }

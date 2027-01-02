@@ -369,7 +369,7 @@ func (cm *ConnectionManager) HostedServer() *Server {
 }
 
 // HostingStart is an attempt to start hosting. The user may have to log in to
-// Discord first, so it goes on in the background: poll Done, and then call
+// VATSIM first, so it goes on in the background: poll Done, and then call
 // Finish. Call Cancel to give up instead.
 type HostingStart struct {
 	cm     *ConnectionManager
@@ -413,7 +413,7 @@ func (cm *ConnectionManager) StartHosting(openBrowser func(url string) error, lg
 	return s
 }
 
-// WaitingForLogin reports whether the user has to log in to Discord in their
+// WaitingForLogin reports whether the user has to log in to VATSIM in their
 // browser for hosting to start.
 func (s *HostingStart) WaitingForLogin() bool {
 	return s.login.Load()

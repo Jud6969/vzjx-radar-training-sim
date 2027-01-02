@@ -5,6 +5,7 @@
 package hosting
 
 import (
+	"errors"
 	"net"
 	"os"
 	"strconv"
@@ -15,7 +16,7 @@ import (
 	"github.com/mmp/vice/server"
 )
 
-// TestLive checks the real relay, including that it asks Discord:
+// TestLive checks the real relay:
 //
 //	VICE_LIVE_RELAY=1 go test -v -run TestLive ./hosting
 func TestLive(t *testing.T) {
@@ -30,9 +31,35 @@ func TestLive(t *testing.T) {
 	}
 	t.Logf("%d hosts, answered in %v", len(hosts), time.Since(start))
 
-	ok, reply, err := c.conn.SendRequest(hostRequest, true, []byte("not-a-token"))
-	if err != nil || ok || !strings.HasPrefix(string(reply), errLogin) {
-		t.Fatalf("made-up token: %v %q %v", ok, reply, err)
+	if _, err := c.request(hostRequest, "not-a-token"); !errors.Is(err, ErrLoginNeeded) {
+		t.Fatalf("made-up token: %v", err)
 	}
-	t.Logf("made-up token refused: %s", reply)
+	if url, err := c.request(loginURLRequest, ""); err != nil || !strings.HasPrefix(url, vatsimURL+"/") {
+		t.Fatalf("login page: %q %v", url, err)
+	}
+	if _, err := c.request(loginRequest, "not-a-code"); err == nil {
+		t.Fatal("made-up code worked")
+	}
+}
+
+// TestLiveRoster checks that the real VATUSA roster is as roster expects.
+func TestLiveRoster(t *testing.T) {
+	if os.Getenv("VICE_LIVE_RELAY") == "" {
+		t.Skip("VICE_LIVE_RELAY isn't set")
+	}
+	r := roster{url: rosterURL}
+	members, err := r.fetch(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	staff := 0
+	for _, s := range members {
+		if s {
+			staff++
+		}
+	}
+	if staff == 0 || staff == len(members) {
+		t.Error("the roles don't make sense")
+	}
+	t.Logf("%d controllers, %d of them Training Staff", len(members), staff)
 }

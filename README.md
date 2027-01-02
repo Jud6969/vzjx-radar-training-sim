@@ -13,7 +13,7 @@ The source code of each release is in this repo, under the tag of the same name.
 ## What is different
 
 - **Multi-controller sims run on the host's PC.** Nothing runs until the host picks "Create a sim that others can join" in vice's New Simulation window. That starts the server inside vice and connects it to a relay server, so the host needs no open port. Others see the sim in the same window and join as usual.
-- **Hosting needs a Discord role.** The host logs in to Discord in their browser, and the relay checks with Discord that they have the host role each time they start a session. vice keeps the login in `%APPDATA%\ViceTesting\discord-login.json`. The program itself also needs a Discord login, which it checks at every launch: vZJX home and visiting controllers can join sessions, and only Training Staff can start them, solo or shared.
+- **It needs a VATSIM login**, which it checks at every launch. Home and visiting controllers on the vZJX roster at VATUSA can join sessions. Only Training Staff can start them, solo or shared: controllers with the role INS, MTR, TA, ATM or DATM at ZJX, or listed under `Staff` in the relay's settings. vice keeps the login in `%APPDATA%\ViceTesting\vatsim-login.json`. If the relay is down, a check from the last 24 hours counts.
 - **Only one shared session runs at a time.** While someone hosts, nobody else can, and only the host can create its sim.
 - **Hosting stops** when the host quits vice, or 30 seconds after the last controller has left.
 - **It installs next to a normal vice**, as "vZJX Radar Training Sim", with its own settings folder (`%APPDATA%\ViceTesting`).
@@ -26,7 +26,15 @@ The code for this is in `hosting/`, `server/shared.go` and `client/remotes.go`.
 
 `cmd/vicerelay` runs on the relay server as the service `vicerelay`, and only needs TCP port 47400 open. `cmd/vicerelay/deploy.sh root@server` builds and installs it. Its log (`journalctl -u vicerelay`) shows who hosted and who was refused.
 
-The Discord application, server and roles are set in `hosting/discord.go`, and the relay's public key in `hosting/client.go`. The relay needs deploying again after a change to the first, and a new installer after a change to either. The relay's private key stays on the relay server, in `/var/lib/vicerelay`.
+Logins go through the relay too, since VATSIM requires a secret that the program can't have. Its settings are in `/etc/vicerelay/login.json`, which only root should be able to read:
+
+```json
+{"URL": "https://auth.vatsim.net", "ClientID": "...", "ClientSecret": "...", "Staff": []}
+```
+
+The client comes from a VATSIM organization, with the redirect URL `http://127.0.0.1:47480/callback`. With the URL `https://auth-dev.vatsim.net` and a client from there, VATSIM's test accounts work instead: instructors and up are Training Staff, and observers to C3 can only join. Everyone knows their passwords, so only use that on a relay of your own.
+
+The relay's public key is in `hosting/client.go`, and a new installer is needed after a change to it. Its private key stays on the relay server, in `/var/lib/vicerelay`, and also signs the logins.
 
 ## Building
 

@@ -25,7 +25,7 @@ Goal: training staff host private sessions, students join, and it replaces sweat
 - Crash logs and startup options stay as they are, since they don't show in the app.
 
 ## Step 1d: Settings cleanup (done, in the next build)
-- **Remove "Update Discord activity status",** with its first-run question and the code that reports your status to Discord. The Discord login for hosting is separate and stays.
+- **Remove "Update Discord activity status",** with its first-run question and the code that reports your status to Discord.
 - **Remove "Send voice recordings and flight records to the vice server",** with its first-run question and all the code that sends them. Today these go to whoever hosts the session, not to the official vice server.
 - Crash reports also stop going to the host. They're still saved in the log folder on your own PC.
 - **Move to Launch Control:** "Do not show scenario briefs at the start of scenarios" and "Enable tower initiated go-arounds".
@@ -36,35 +36,36 @@ Goal: training staff host private sessions, students join, and it replaces sweat
 ## Step 1e: Rename to "vZJX Radar Training Sim (vice)" (done, in the next build)
 - New name, icon and GitHub repo name are in. They show up in the app after the next build.
 
-## Step 1f: Discord login to open the program (done, in the next build)
-- **First launch:** after the notice, a "Log in with Discord" window appears. Nothing else opens until it's done: no menu, no solo play and no saved sim.
+## Step 1f: VATSIM login to open the program (built, needs VATSIM's approval before release)
+- **First launch:** after the notice, a "Log in with VATSIM" window appears. Nothing else opens until it's done: no menu, no solo play and no saved sim.
 - **The window says:** "You must be a vZJX home or visiting controller to use this software. You must be part of the vZJX Training Staff to start a session, solo or multi-controller."
-- **Who gets in:** vZJX home and visiting controllers, checked by their Discord roles. Training Staff get in too, even without either. Only Training Staff can start anything (step 2).
+- **Who gets in:** home and visiting controllers on VATUSA's vZJX roster. Only Training Staff can start anything: roles INS, MTR, TA, ATM or DATM at ZJX, or a CID that we add by hand.
+- **Before release:** vZJX needs a VATSIM organization and an approved login key. The test accounts only work on a private test relay.
 - **What others see:** home and visiting controllers get a join screen only. They can't create a session, play solo or open a saved sim.
 - **Everyone else** sees why they were refused, with "Try another account" and "Quit".
-- **Every launch checks again,** using the saved login, so people normally log in only once. Someone who leaves the server or loses the role is locked out the next time they open it.
-- **If Discord or the internet is down,** a check that passed in the last 24 hours still counts.
+- **Every launch checks again,** using the saved login, so people normally log in only once. Someone who leaves the roster or loses the role is locked out the next time they open it.
+- **If VATSIM, VATUSA or the internet is down,** a check that passed in the last 24 hours still counts.
 
 ## Step 2: Roles (medium)
 - **Training Staff:** the only people who can start sessions, **solo or multi-controller**, sign in as instructor or publish scenarios.
 - **Home and visiting controllers:** can only join. The home role stops being the hosting role.
 - **No solo practice for students, on purpose:** a lot is still missing from the sim, so using it without official supervision could teach bad habits. Features added later may change this, so who can play solo is one setting in the code that's easy to switch.
 - **Everyone else:** asks to join and waits for approval (step 3).
-- **Everyone logs in with Discord,** not just hosts and instructors, and has to be in your Discord server. Step 1f makes that part of opening the program.
+- **Everyone logs in with VATSIM,** not just hosts and instructors, and has to be on the vZJX roster. Step 1f makes that part of opening the program.
 - The Linode checks the instructor's role and tells the host's vice, so an edited app can't fake it.
 - Students lose the session controls: pause, speed, traffic, manual launches and deleting all aircraft.
 
 ## Step 3: Locked sessions, approval queue and seats (medium)
 - **Every session is locked.** There are no public sessions and no way to turn this off. The list shows only that a session is running, not its traffic or who's in it.
-- **Asking to join:** log in with Discord, enter your OIs and ask. After the first time, vice remembers the login. You wait in the queue and see and hear nothing until you're let in. The sim password option goes away, since approval replaces it.
-- **The queue:** Training Staff in the session see each person's OIs and their Discord name (the nickname in your server), with Approve and Deny, and hear a sound when someone new asks.
+- **Asking to join:** log in with VATSIM, enter your OIs and ask. After the first time, vice remembers the login. You wait in the queue and see and hear nothing until you're let in. The sim password option goes away, since approval replaces it.
+- **The queue:** Training Staff in the session see each person's OIs and their VATSIM name and CID, with Approve and Deny, and hear a sound when someone new asks.
 - **On approval, staff assign a TCP and a seat:** student, observer or instructor (step 7b adds RPO). There can be several of each, even on the same TCP.
 - **Student:** works the TCP. Several students on one TCP share control of it.
 - **Observer:** sees and hears that TCP, but can't change anything.
-- **Instructor:** can command only that TCP's aircraft, not every aircraft as today. This seat still needs the Training Staff role, checked through Discord.
+- **Instructor:** can command only that TCP's aircraft, not every aircraft as today. This seat still needs the Training Staff role, checked through VATUSA.
 - Staff can change someone's seat or TCP, or remove them, at any time. Denied or removed people can't ask again in that session unless staff allow it.
 - If someone drops, they get their seat back for a few minutes without asking again.
-- OIs are typed in, but the Discord name comes from the Linode's check, so nobody can fake it. Two people can't use the same OIs at once, and blocks follow the Discord account.
+- OIs are typed in, but the VATSIM name comes from the Linode's check, so nobody can fake it. Two people can't use the same OIs at once, and blocks follow the CID.
 - If positions are combined or split, seats follow the TCP.
 
 ## Step 3b: Students pan and zoom the real STARS way (easy, after step 3)

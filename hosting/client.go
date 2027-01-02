@@ -54,9 +54,20 @@ func Dial(ctx context.Context, address string) (*Client, error) {
 
 // KeepAlive closes the connection when the relay stops answering. A host calls
 // it after its host request: the relay answers requests in order, and checking
-// with Discord can take longer than the keepalive allows.
+// the login can take longer than the keepalive allows.
 func (c *Client) KeepAlive() {
 	go keepAlive(c.conn)
+}
+
+// request sends a request and returns the reply, or why the relay refused it.
+func (c *Client) request(name, payload string) (string, error) {
+	ok, reply, err := c.conn.SendRequest(name, true, []byte(payload))
+	if err != nil {
+		return "", errors.New("Lost the connection to the relay server")
+	} else if !ok {
+		return "", parseRefusal(reply)
+	}
+	return string(reply), nil
 }
 
 // Hosts returns the IDs of the hosts that are running.
