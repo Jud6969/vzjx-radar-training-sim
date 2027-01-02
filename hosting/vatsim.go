@@ -248,7 +248,7 @@ func (v *VATSIM) checkRoster(ctx context.Context, user *User) error {
 		if slices.Contains([]string{"I1", "I2", "I3", "SUP", "ADM"}, user.rating) {
 			onRoster, user.Staff, user.Position = true, true, "Instructor"
 		} else if slices.Contains([]string{"OBS", "S1", "S2", "S3", "C1", "C2", "C3"}, user.rating) {
-			onRoster, user.Position = true, "Guest Controller"
+			onRoster, user.Position = true, "Home Controller"
 		}
 	} else {
 		members, err := v.roster.get(ctx, v.lg)
@@ -370,7 +370,7 @@ func (r *roster) fetch(ctx context.Context) (map[string]member, error) {
 		if c.CID == 0 {
 			continue
 		}
-		m := member{position: "Guest Controller"}
+		var m member
 		switch c.Membership {
 		case "home":
 			m.position = "Home Controller"
