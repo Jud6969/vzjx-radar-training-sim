@@ -1,5 +1,7 @@
 # vZJX Radar Training Sim: feature plan
 
+> **On hold since 2027-01-01.** The tower side comes first: clearance delivery and ground practice for S1, then tower for S2, then combined positions. The unfinished steps below are for later. C1 (center) training is out of scope for now.
+
 Goal: training staff host private sessions, students join, and it replaces sweatboxes for approach and center training. Steps run easiest first, unless a later one depends on them. Nothing here is built yet unless it says so.
 
 ## Step 1: Only ZJX, F11, DAB, JAX and SAV (done, in the next build)
